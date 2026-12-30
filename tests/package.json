@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "test": "node --test --test-force-exit --test-concurrency=1 room.test.mjs session.test.mjs network.test.mjs",
+    "online": "node --test --test-force-exit online.test.mjs",
     "sessions": "node --test --test-force-exit --test-concurrency=1 session.test.mjs"
   },
   "dependencies": {

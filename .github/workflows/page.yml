@@ -90,3 +90,15 @@ jobs:
           git add --all
           git commit --quiet --message "Page of $GITHUB_SHA"
           git push --force "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY" ready
+
+  # The real thing: Cloudflare's network, the real room, and a real session.
+  online:
+    needs: ready
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with: { name: page, path: dist }
+      - run: npm ci && npm run online
+        working-directory: tests
