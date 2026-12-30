@@ -1,0 +1,9 @@
+# Copyright (C) 2026 Manuel Herrador Muñoz
+# SPDX-License-Identifier: AGPL-3.0-only
+
+[advisories]
+ignore = [
+    # proc-macro-error2 is unmaintained. Cargo.lock lists it for hax-lib, an optional aid of libcrux for
+    # proofs. It is never compiled here: `cargo tree -i proc-macro-error2 --target all -e all` finds nothing.
+    "RUSTSEC-2026-0173",
+]
