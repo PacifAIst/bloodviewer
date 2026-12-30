@@ -7,7 +7,7 @@
 
 Remote help for people who have never done it before. Open a link, press "Share my screen", and the person you trust can see it. If they need to click for you, one tiny program written in [Blood](https://github.com/anomalyco/blood) lets them. Everything is encrypted from device to device with post-quantum keys.
 
-**Three promises:** nothing to install to see, one small file to control, and nobody gets in without you.
+**Four promises:** one link, nothing to install to see, one tiny file to control, and nobody gets in without you.
 
 ## 1. The idea
 
@@ -28,9 +28,20 @@ flowchart LR
 | Room | Introduces the two browsers and can't read what they say | Tailzap's Cloudflare Worker |
 | Connector | Receives clicks and keys from the page | New, in Blood |
 
-**Not in version 1:** accounts, unattended access, an Android app, file transfer, a business edition.
+**Not in version 1:** accounts, unattended access, an Android app, file transfer, extra tools for companies.
 
 ## 2. What people do
+
+**One link is everything.** No account, no number, no password, no address to type:
+
+```text
+https://bloodviewer.pages.dev/#AbC…        47 characters after the #
+```
+
+- The part after `#` is the secret: 32 random bytes and a check for typing mistakes. Browsers never send it to a server.
+- It opens one session for two people. A third is sent away, and both are told.
+- Once the first keys are agreed, the link opens nothing any more. An unused one ends after a day.
+- The same link works on every system. The page finds out who is helping and what the device can do.
 
 **The helper**
 
@@ -165,6 +176,13 @@ Blood is tested on Macs with Apple chips and macOS 15 or newer. Intel Macs are c
 
 - The Store button comes first because "open a terminal and paste this" is what scammers say. The command sits behind "Other ways", with a warning: *never paste a command because a caller tells you to.*
 - The script is short and readable, contains the SHA-256 of the file, and refuses anything else. It needs no administrator.
+- **The Store's rules that matter to us:**
+  - The first lines of the description say that the connector needs a browser and our page.
+  - The name in the Store is only "BloodViewer". Descriptions belong in the text.
+  - A privacy page is required. Ours is short: we collect nothing.
+  - No drivers and no services, which we don't have anyway.
+  - An individual account can't publish something that has to ask for payment data. So plans are sold on the website, never in the connector.
+  - The rules don't mention programs that click for somebody else. We explain it in the notes for the testers, with a film, and send in a first version early (step 4) to hear a no while it's still cheap.
 - Files are built by GitHub Actions with an attestation, so anyone can check that they come from this source.
 - The page can open an installed connector through a `bloodviewer:` link.
 - An unsigned file outside of the Store can still be stopped by Smart App Control.
@@ -210,7 +228,7 @@ Its generator chose, for this product, the style **Dark Mode (OLED)** with **Jet
 - Checked at 375, 768, 1024 and 1440 px.
 - Fonts come from our own site. Nothing is loaded from anyone else.
 - English, Spanish and Chinese from the first day.
-- **Donate** button on the first and last page, in the connector's window and in the README, to the [same page](https://whydonate.com/fundraising/support-100-free-open-source-github-repositories) as the other projects. Not during a session. The Store's rules are checked before the Store version has it.
+- **Donate** button on the first and last page, in the connector's window and in the README, to the [same page](https://whydonate.com/fundraising/support-100-free-open-source-github-repositories) as the other projects. Not during a session. The Store allows donations through a secure payment page of somebody else. If its testers object to the button in the connector, it stays on the page.
 
 ## 10. Super light
 
@@ -227,11 +245,25 @@ Limits that the build checks. If one is broken, the build fails.
 
 These are goals. Step 0 measures the connector, and we correct the table if a number turns out to be impossible.
 
+**The comparison is our advertisement, so it has to be right.** Sizes of Windows downloads, as other websites reported them in 2026:
+
+| Program | Download |
+|---|---|
+| **BloodViewer connector** | **1 MB or less (goal)** |
+| AnyDesk | 5 to 8 MB |
+| RustDesk | 13 to 23 MB |
+| TeamViewer | 85 to 111 MB |
+
+- Before we publish it, we download each program from its maker on the same day and measure download, installed size and memory ourselves. The page shows date and versions.
+- We always say what is compared: ours lets the browser do the work, and has no unattended access or files. Hiding that would cost more trust than the number wins.
+- Counting clicks and fields from "I need help" to "they see my screen" is the second comparison. It shows the simplicity.
+
 ## 11. Repository and hosting
 
 ```
 crates/       the page and the encryption, from Tailzap (Rust)
 connector/    the connector (Blood)
+business/     the company edition (BSL 1.1), later
 signal/       the Cloudflare room
 web/          HTML, styles, fonts, icons, connect.sh
 design/       result of UI UX Pro Max, and our colours
@@ -246,12 +278,33 @@ docs/         PROTOCOL.md, THREATS.md
 - Strict Content Security Policy as in Tailzap, plus exactly one exception for the connector's address on the same PC.
 - No statistics, no cookies, no logs of who helped whom.
 
-## 12. Licence
+## 12. Licence and prices
 
-- **AGPL-3.0-only** for everything in version 1, with Tailzap's contributor agreement.
-- **BSL 1.1** for a separate business program later: managed teams, central rules, company login, audit export. Every version of it becomes Apache-2.0 after four years, as in PostQNet.
-- With this split, companies may use the basic app for free under the AGPL. If every company should pay, the app itself has to be under the BSL. **This has to be decided before the first release.**
-- A lawyer should read the final texts.
+**Free for everybody under the AGPL-3.0. Companies get a plan under the BSL 1.1.**
+
+| Plan | For | Helpers | Price per year | Per month |
+|---|---|---|---|---|
+| **Free** | Family, friends, schools, associations, trying it out | Any | €0 | €0 |
+| **Solo** | One professional | 1 | €49 | about €4 |
+| **Team** | Small company | up to 5 | €179 | about €15 |
+| **Company** | | up to 25 | €590 | about €49 |
+| **Custom** | More helpers, or our code inside a closed product | | from €1,500 | |
+
+Plus VAT. **Only helpers count.** The people who are helped are always free, and sessions and devices aren't counted.
+
+**Why these numbers.** At the end of 2026, comparison sites list TeamViewer Business at €22.90 a month and RustDesk Server Pro from $11.88, both billed yearly. We do less than they do, so we have to be clearly cheaper, and one simple yearly price saves us invoices and support.
+
+**How it works in law**
+
+- The AGPL allows companies to use the code for free as well, and nothing we write can take that away. A company that builds the program itself and follows the AGPL owes us nothing.
+- What companies pay for is what they want anyway: the ready-made version with **our page, our room and the signed connector** for work, terms without the duties of the AGPL, an invoice, and later the tools for teams.
+- So the terms of our page say: free for private use and for 30 days of trying it at work, then a plan.
+- The page asks once, "For yourself or for work?". No nagging, no spying, no session that is cut off. That is a difference to the big ones, and we may say so.
+- The company edition is in `business/` under the BSL 1.1: own logo, own room, login with the company's account, list of sessions for the administrator. Every version becomes Apache-2.0 after four years, as in PostQNet.
+- The name and the logo are not part of the AGPL, as in Tailzap.
+- Contributors accept Tailzap's agreement. Without it, their code couldn't be in the company edition.
+
+**Before the first sale:** a lawyer reads the licence and the terms, and a tax adviser says how to invoice. A payment service that acts as the seller can take care of VAT in other countries.
 
 ## 13. Build order
 
@@ -261,10 +314,10 @@ docs/         PROTOCOL.md, THREATS.md
 | 1 | **Encryption** | All tests of Tailzap pass with the new labels, and the Python program recomputes a recorded session |
 | 2 | **See only** | Two computers on different networks share a screen, and a phone can watch. Works in the newest Chrome, Edge and Firefox, and in Chrome 141 |
 | 3 | **Scam question, typed code, Stop** | Without the right code nothing is shown. A program in between is always noticed |
-| 4 | **Control on Windows** | The helper opens Notepad and writes "¡Olé, señor!" from a phone and from a Mac |
+| 4 | **Control on Windows** | A first version has been sent to the Store. The helper opens Notepad and writes "¡Olé, señor!" from a phone and from a Mac |
 | 5 | **Attack it** | See section 14 |
 | 6 | **Look and languages** | Five people who aren't technical get help without instructions |
-| 7 | **Beta** | Page online, connector in the Store and in winget, README with a 15-second film |
+| 7 | **Beta** | Page online, connector in the Store and in winget, README with a 15-second film. Our own measurements for the comparison are published |
 | 8 | **Mac and Linux** | The same tests as on Windows |
 
 Steps 2 and 3 are useful without the connector, so they can go online first.
@@ -293,6 +346,7 @@ Steps 2 and 3 are useful without the connector, so they can go online first.
 
 Blood is new and people are curious, so the first good programs in it get attention. That lasts weeks, not months: see-only and the Windows connector come first, everything else can wait.
 
+- **The line:** "One link. One megabyte. No strangers." Only if step 0 confirms the megabyte.
 - **One sentence:** "Help someone with their computer. Nothing to install to see, a tiny Blood program to click, post-quantum in between."
 - **For developers:** the connector's source, its real size, and an honest text about what worked in Blood and what didn't. That is worth more than praise.
 - **For everybody else:** no word about Blood or quantum on the first screen. "Safe help from someone you trust" is enough.
@@ -302,4 +356,4 @@ Blood is new and people are curious, so the first good programs in it get attent
 
 ## 17. Later, if people ask
 
-A short number to say on the phone instead of a link. Files. Sharing the screen of an Android phone, with a signed app that starts from Tailzap's. Access to your own PC when nobody is there. The business program.
+A short number to say on the phone instead of a link. Files. Sharing the screen of an Android phone, with a signed app that starts from Tailzap's. Access to your own PC when nobody is there. More tools for companies.
