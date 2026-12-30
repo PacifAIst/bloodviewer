@@ -97,20 +97,48 @@ try {
   await yes.close();
   must((await within(app.ended, 5000)) === 0, "When the page closes, the connector ends");
 
-  // 4. Silence.
+  // 4. The page leaves while the question is still open, and only then somebody presses Yes.
+  park();
   app = start();
   await sleep(1000);
-  const quiet = net.connect(47816, "127.0.0.1", () => quiet.write(request("https://bloodviewer.pages.dev", "127.0.0.1:47816")));
+  const gone = await open("https://bloodviewer.pages.dev/");
+  must(await title(gone, "asked"), "Our page is let in again");
+  await gone.close();
+  await sleep(500);
+  must(press(YES) === "pressed", "The person says yes too late");
+  must((await within(app.ended, 5000)) !== "too late", "The connector ends, because nobody is there any more");
+  [x, y] = pointer();
+  must(x === 5 && y === 5, `The pointer hasn't moved (${x}, ${y})`);
+
+  // 5. Silence. Raw, because a browser that lives always says something.
+  app = start();
+  await sleep(1000);
+  const quiet = net.connect(47816, "127.0.0.1");
   quiet.on("error", () => {});
-  let heard = "";
-  quiet.on("data", (d) => { heard += d.toString("latin1"); });
-  quiet.on("close", () => { heard += " [closed]"; });
-  must(press(YES) === "pressed", "The person is asked again");
+  const heard = new Promise((r) => quiet.once("data", (d) => r(d.toString("latin1"))));
+  quiet.write(request("https://bloodviewer.pages.dev", "127.0.0.1:47816"));
+  must(String(await within(heard, 3000)).startsWith("HTTP/1.1 101"), "The silent page is let in");
+  must(press(YES) === "pressed", "The person says yes");
   const since = Date.now();
-  const end = await within(app.ended, 40000);
+  const end = await within(app.ended, 20000);
   const seconds = (Date.now() - since) / 1000;
-  say(`Silence: ended with ${end} after ${seconds.toFixed(1)} s. Heard: ${JSON.stringify(heard)}`);
-  must(end === 0 && seconds < 13, "After 10 seconds of silence, the connector ends");
+  must(end === 0 && seconds > 7 && seconds < 12, `Without a word from the page, the connector ends after ${seconds.toFixed(1)} seconds`);
+
+  // 6. Nonsense after the yes.
+  park();
+  app = start();
+  await sleep(1000);
+  const odd = net.connect(47816, "127.0.0.1");
+  odd.on("error", () => {});
+  const hello = new Promise((r) => odd.once("data", r));
+  odd.write(request("https://bloodviewer.pages.dev", "127.0.0.1:47816"));
+  await within(hello, 3000);
+  press(YES);
+  odd.write(Buffer.from([0x82, 0x81, 0, 0, 0, 0, 9])); // a message that doesn't exist
+  odd.write(Buffer.from([0x82, 0x85, 0, 0, 0, 0, 1, 0, 128, 0, 128])); // and then a real one
+  must((await within(app.ended, 5000)) === 0, "An unknown message ends the session");
+  [x, y] = pointer();
+  must(x === 5 && y === 5, `What comes after it is ignored (${x}, ${y})`);
 } finally {
   await browser.close();
   server.close();
