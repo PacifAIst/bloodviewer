@@ -7,6 +7,8 @@
 // This file asks and shows. The rules about who may see what, and when, are kept with the keys: crates/bv-crypto.
 import { Call } from "./call.js";
 import { Keys } from "./keys.js";
+import * as languages from "./languages.js";
+import { put, t } from "./languages.js";
 import { EXPIRED, FULL, REPLACED, Room } from "./room.js";
 import * as connection from "./settings.js";
 
@@ -25,10 +27,8 @@ const TRUSTED = 1;
 const PLACE = "link";
 
 const $ = (id) => document.getElementById(id);
-const say = (id, words) => {
-  // The same words again would make screen readers repeat them.
-  if ($(id).textContent !== words) $(id).textContent = words;
-};
+/** Says something in the language of the page. All words are in languages.js. */
+const say = (id, english, ...values) => put($(id), english, ...values);
 
 let settings = connection.load();
 let keys;
@@ -80,13 +80,17 @@ function go(name) {
   if (stage() === name) return;
   document.body.dataset.stage = name;
   for (const section of document.querySelectorAll("section")) section.hidden = section.dataset.for !== name;
-  document.title = name === "sharing" ? "Sharing your screen – BloodViewer" : "BloodViewer – remote help with one link";
+  nameTab();
   const title = document.querySelector(`section[data-for="${name}"] h1`);
   if (title && name !== "home") {
     title.tabIndex = -1;
     title.focus();
   }
   if (name === "type") $("typed").focus();
+}
+
+function nameTab() {
+  document.title = t(stage() === "sharing" ? "Sharing your screen – BloodViewer" : "BloodViewer – remote help with one link");
 }
 
 const REASONS = {
@@ -279,7 +283,7 @@ function meet() {
   if (!hasKey || !call?.connected || trusted) return;
   keep(null);
   if (link.helper) {
-    say("code", code);
+    $("code").textContent = code;
     go("code");
   } else {
     $("typed").value = "";
@@ -397,11 +401,10 @@ async function second() {
   else if (now - asked > REROUTE_AGAIN_MS) await reroute();
 
   const looking = lost === null ? "" : "The connection is lost. Looking for a new way…";
-  const way = relayed ? "through your TURN server" : "direct";
-  const picture = size ? `${size[0]} × ${size[1]} · ${speed} pictures a second · ${way}` : way;
   if (stage() === "watch") {
     if (looking || $("screen").readyState >= 2) say("watch-status", looking);
-    $("route").textContent = picture;
+    const words = relayed ? "{0} × {1} · {2} pictures a second · through your TURN server" : "{0} × {1} · {2} pictures a second · direct";
+    if (size) say("route", words, ...size, speed);
   }
   if (stage() === "sharing") say("sharing-status", looking || (relayed ? "Connected through a TURN server." : "Connected directly."));
 }
@@ -465,7 +468,7 @@ async function talk() {
       if (!call) return track.stop();
       microphone = track;
     } catch {
-      for (const button of document.querySelectorAll(".talk")) button.textContent = "No microphone";
+      for (const button of document.querySelectorAll(".talk")) put(button, "No microphone");
       return;
     }
   }
@@ -475,7 +478,7 @@ async function talk() {
 
 function showTalk() {
   for (const button of document.querySelectorAll(".talk")) {
-    button.textContent = microphone ? "Stop talking" : "Talk";
+    put(button, microphone ? "Stop talking" : "Talk");
     button.setAttribute("aria-pressed", String(Boolean(microphone)));
   }
 }
@@ -499,7 +502,7 @@ async function copy() {
 const ACTIONS = {
   invite: () => tell(() => keys.invite()),
   copy,
-  share: () => navigator.share({ title: "BloodViewer", text: "Open this link on your computer, so that I can help you:", url: $("link").value }).catch(() => {}),
+  share: () => navigator.share({ title: "BloodViewer", text: t("Open this link on your computer, so that I can help you:"), url: $("link").value }).catch(() => {}),
   screen: pickScreen,
   talk,
   full,
@@ -540,6 +543,10 @@ $("settings-form").addEventListener("submit", (event) => {
   connection.save(settings);
   $("settings").close();
 });
+$("language").addEventListener("change", ({ target }) => {
+  languages.change(target.value);
+  nameTab();
+});
 addEventListener("hashchange", () => {
   if (location.hash.length > 1) tell(arrive);
 });
@@ -550,6 +557,8 @@ document.addEventListener("visibilitychange", () => {
 
 // ---- Start ----------------------------------------------------------------------------------------------
 
+languages.begin();
+$("language").value = languages.current();
 for (const section of document.querySelectorAll("section")) section.hidden = true;
 const fits =
   "RTCRtpScriptTransform" in window && "RTCRtpReceiver" in window && "transform" in RTCRtpReceiver.prototype && "WebAssembly" in window;

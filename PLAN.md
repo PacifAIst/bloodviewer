@@ -230,7 +230,7 @@ Its generator chose, for this product, the style **Dark Mode (OLED)** with **Jet
 - Drawn icons, no emoji. No movement for people who asked their device for less.
 - Checked at 375, 768, 1024 and 1440 px.
 - Fonts come from our own site. Nothing is loaded from anyone else.
-- English, Spanish and Chinese from the first day.
+- English, Spanish and Chinese from the first day (done in step 2, `web/languages.js`). Each side sees the language of its own browser, and a menu changes it.
 - **Donate** button on the first and last page, in the connector's window and in the README, to the [same page](https://whydonate.com/fundraising/support-100-free-open-source-github-repositories) as the other projects. Not during a session. The Store allows donations through a secure payment page of somebody else. If its testers object to the button in the connector, it stays on the page.
 
 ## 10. Super light
@@ -239,7 +239,7 @@ Limits that the build checks. If one is broken, the build fails.
 
 | | Limit | Measured in step 0 |
 |---|---|---|
-| Page, first load, compressed | 500 KB | **243 KB** in step 2, of which 151 KB are the encryption and 71 KB the fonts |
+| Page, first load, compressed | 500 KB | **251 KB** in step 2, of which 151 KB are the encryption, 71 KB the fonts and 8 KB the three languages |
 | Connector for Windows | 1 MB | **443 KB**, 224 KB as a zip |
 | Connector, memory | 15 MB | 13.4 MB, of which 3.4 MB are its own |
 | Connector, processor when nobody moves the mouse | about 0% | |
@@ -316,11 +316,11 @@ Plus VAT. **Only helpers count.** The people who are helped are always free, and
 |---|---|---|
 | 0 | **Proof of Blood** | **Done, 30 December 2026.** GitHub Actions builds a connector on Windows that moves the pointer when a test page tells it to. Size and memory are known |
 | 1 | **Encryption** | **Done, 30 December 2026.** All tests of Tailzap pass with the new labels, and the Python program recomputes a recorded session |
-| 2 | **See only** | Two computers on different networks share a screen, and a phone can watch. Works in the newest Chrome, Edge and Firefox, and in Chrome 141 |
+| 2 | **See only, in three languages** | Two computers on different networks share a screen, and a phone can watch. Works in the newest Chrome, Edge and Firefox, and in Chrome 141 |
 | 3 | **Scam question, typed code, Stop** | Without the right code nothing is shown. A program in between is always noticed |
 | 4 | **Control on Windows** | A first version has been sent to the Store. The helper opens Notepad and writes "¡Olé, señor!" from a phone and from a Mac |
 | 5 | **Attack it** | See section 14 |
-| 6 | **Look and languages** | Five people who aren't technical get help without instructions |
+| 6 | **Look, with UI UX Pro Max** | Five people who aren't technical get help without instructions |
 | 7 | **Beta** | Page online, connector in the Store and in winget, README with a 15-second film. Our own measurements for the comparison are published |
 | 8 | **Mac and Linux** | The same tests as on Windows |
 

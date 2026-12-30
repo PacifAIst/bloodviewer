@@ -1,0 +1,278 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
+// Every word of the page in English, Spanish and Chinese. The English words are the key, so the page can be read
+// without this file. `{0}` is filled in later.
+
+const PLACE = "language";
+
+/** What the browser calls each language, and what the page is told. */
+export const LANGUAGES = { en: "en", es: "es", zh: "zh-Hans" };
+
+const WORDS = {
+  // The frame around everything
+  "remote help": ["ayuda a distancia", "远程协助"],
+  "BloodViewer – remote help with one link": ["BloodViewer: ayuda a distancia con un enlace", "BloodViewer：一个链接，远程协助"],
+  "Sharing your screen – BloodViewer": ["Compartiendo tu pantalla: BloodViewer", "正在共享你的屏幕：BloodViewer"],
+  Connection: ["Conexión", "连接"],
+  Donate: ["Donar", "捐助"],
+  "Source code": ["Código fuente", "源代码"],
+  "Test version. Not reviewed by anyone outside the project.": [
+    "Versión de prueba. Nadie de fuera del proyecto la ha revisado.",
+    "测试版，尚未经过项目以外的人审查。",
+  ],
+
+  // The helper makes a link
+  "Help someone with their computer": ["Ayuda a alguien con su ordenador", "帮别人解决电脑问题"],
+  "Make a link and send it to them. They open it and show you their screen. Nobody has to install anything.": [
+    "Crea un enlace y envíaselo. Lo abre y te enseña su pantalla. Nadie tiene que instalar nada.",
+    "创建一个链接发给对方。对方打开后，就能给你看屏幕。谁都不用安装任何东西。",
+  ],
+  "Help someone": ["Ayudar a alguien", "帮助别人"],
+  "Do you need help yourself? Ask someone you trust to open this page and send you a link.": [
+    "¿Eres tú quien necesita ayuda? Pide a alguien de confianza que abra esta página y te envíe un enlace.",
+    "需要帮助的是你吗？请你信任的人打开这个网页，给你发一个链接。",
+  ],
+  "Send this link to them": ["Envíale este enlace", "把这个链接发给对方"],
+  "Send it only to the person you help. They open it on their computer.": [
+    "Envíalo solo a la persona a la que ayudas. Tiene que abrirlo en su ordenador.",
+    "只发给你要帮助的人，请对方在电脑上打开。",
+  ],
+  "Copy the link": ["Copiar el enlace", "复制链接"],
+  Copied: ["Copiado", "已复制"],
+  "Copy the link from the field above.": ["Copia el enlace del campo de arriba.", "请从上面的框里复制链接。"],
+  Send: ["Enviar", "发送"],
+  "Open this link on your computer, so that I can help you:": [
+    "Abre este enlace en tu ordenador para que pueda ayudarte:",
+    "请在电脑上打开这个链接，我来帮你：",
+  ],
+  "Waiting for them. Keep this page open.": ["Esperando a la otra persona. No cierres esta página.", "正在等待对方。请不要关闭这个页面。"],
+  "Somebody else has opened this link too, and was sent away.": [
+    "Otra persona también ha abierto este enlace, y no se le ha dejado entrar.",
+    "还有别人打开了这个链接，已被拒绝。",
+  ],
+  "They’re here. Connecting…": ["Ya está aquí. Conectando…", "对方来了，正在连接…"],
+  Cancel: ["Cancelar", "取消"],
+
+  // The person opens it
+  "Show your screen to someone you trust": ["Enseña tu pantalla a alguien de confianza", "给你信任的人看你的屏幕"],
+  "Did someone phone you about this?": ["¿Te ha llamado alguien por teléfono para esto?", "是有人打电话叫你这样做的吗？"],
+  "Or did a warning on your screen send you here? Then close this page. Banks, Microsoft and the police never ask to see your screen.": [
+    "¿O te ha traído aquí un aviso en tu pantalla? Entonces cierra esta página. Ni los bancos, ni Microsoft, ni la policía te piden nunca ver tu pantalla.",
+    "还是屏幕上的警告让你来这里的？那就请关闭这个页面。银行、微软和警察绝不会要求看你的屏幕。",
+  ],
+  "Whoever sent you the link will see everything on your screen. Close your bank and your email first.": [
+    "Quien te ha enviado el enlace verá todo lo que haya en tu pantalla. Cierra antes tu banco y tu correo.",
+    "发给你链接的人会看到你屏幕上的一切。请先关闭网上银行和邮箱。",
+  ],
+  "When your browser asks, choose the entire screen.": [
+    "Cuando el navegador pregunte, elige la pantalla completa.",
+    "浏览器询问时，请选择“整个屏幕”。",
+  ],
+  "Share my screen": ["Compartir mi pantalla", "共享我的屏幕"],
+  "No, thank you": ["No, gracias", "不用了，谢谢"],
+  "Nothing was shared. Press the button again if you want to.": [
+    "No se ha compartido nada. Si quieres hacerlo, vuelve a pulsar el botón.",
+    "没有共享任何内容。如果想共享，请再按一次按钮。",
+  ],
+  "Your computer doesn’t let the browser see the screen. Allow it in the system settings, under privacy.": [
+    "Tu ordenador no deja que el navegador vea la pantalla. Permítelo en los ajustes del sistema, en privacidad.",
+    "你的电脑不允许浏览器查看屏幕。请在系统设置的隐私部分允许。",
+  ],
+  "Open this link on the computer": ["Abre este enlace en el ordenador", "请在电脑上打开这个链接"],
+  "Phones and tablets can’t share their screen from a web page. Open the same link on the computer that needs help.": [
+    "Los móviles y las tabletas no pueden compartir su pantalla desde una página web. Abre el mismo enlace en el ordenador que necesita ayuda.",
+    "手机和平板无法通过网页共享屏幕。请在需要帮助的电脑上打开同一个链接。",
+  ],
+  "Start page": ["Página de inicio", "返回首页"],
+  "Waiting for your helper": ["Esperando a quien te ayuda", "正在等待帮助你的人"],
+  "They can’t see anything yet. Keep this page open.": ["Todavía no ve nada. No cierres esta página.", "对方现在什么都看不到。请不要关闭这个页面。"],
+  Stop: ["Parar", "停止"],
+
+  // The six digits
+  "Read these digits to them": ["Léele estos números", "把这些数字念给对方听"],
+  "Say them on the phone or with “Talk”. They type them on their page, and then you see their screen. That proves that nobody sits in between.": [
+    "Díselos por teléfono o con «Hablar». Los escribe en su página y entonces ves su pantalla. Así se demuestra que no hay nadie en medio.",
+    "用电话或“说话”告诉对方。对方在自己的页面输入后，你就能看到屏幕。这能证明中间没有别人。",
+  ],
+  "Type the six digits": ["Escribe los seis números", "输入六位数字"],
+  "Your helper reads them to you. They can’t see your screen before you have typed them.": [
+    "Te los lee quien te ayuda. No puede ver tu pantalla hasta que los escribas.",
+    "帮助你的人会念给你听。在你输入之前，对方看不到你的屏幕。",
+  ],
+  Done: ["Listo", "完成"],
+  "It has to be six digits.": ["Tienen que ser seis números.", "必须是六位数字。"],
+  "Those are not the right digits. Ask your helper to read them once more.": [
+    "Esos no son los números correctos. Pide a quien te ayuda que los lea otra vez.",
+    "数字不对。请让帮助你的人再念一遍。",
+  ],
+
+  // During the session
+  "Your helper sees your screen": ["Quien te ayuda ve tu pantalla", "对方正在看你的屏幕"],
+  "They can only look. They can’t click or type.": ["Solo puede mirar. No puede hacer clic ni escribir.", "对方只能看，不能点击，也不能输入。"],
+  "Stop sharing": ["Dejar de compartir", "停止共享"],
+  Talk: ["Hablar", "说话"],
+  "Stop talking": ["Dejar de hablar", "停止说话"],
+  "No microphone": ["Sin micrófono", "没有麦克风"],
+  "Full screen": ["Pantalla completa", "全屏"],
+  "Here comes their screen…": ["Aquí llega su pantalla…", "对方的屏幕马上出现…"],
+  "The connection is lost. Looking for a new way…": ["Se ha perdido la conexión. Buscando otro camino…", "连接断开，正在寻找新的线路…"],
+  "Connected directly.": ["Conexión directa.", "已直接连接。"],
+  "Connected through a TURN server.": ["Conexión a través de un servidor TURN.", "已通过 TURN 服务器连接。"],
+  "{0} × {1} · {2} pictures a second · direct": ["{0} × {1} · {2} imágenes por segundo · directa", "{0} × {1} · 每秒 {2} 帧 · 直接连接"],
+  "{0} × {1} · {2} pictures a second · through your TURN server": [
+    "{0} × {1} · {2} imágenes por segundo · por tu servidor TURN",
+    "{0} × {1} · 每秒 {2} 帧 · 通过 TURN 服务器",
+  ],
+
+  // The end, and why
+  Finished: ["Terminado", "已结束"],
+  "Nobody sees a screen any more.": ["Ya nadie ve ninguna pantalla.", "现在谁都看不到屏幕了。"],
+  "They have ended it": ["La otra persona ha terminado", "对方已结束"],
+  "Nobody sees a screen any more. For another time, make a new link.": [
+    "Ya nadie ve ninguna pantalla. Para otra vez, cread un enlace nuevo.",
+    "现在谁都看不到屏幕了。下次请创建新的链接。",
+  ],
+  "The connection is lost": ["Se ha perdido la conexión", "连接已断开"],
+  "One of you has no internet any more. Try again with a new link.": [
+    "Uno de los dos se ha quedado sin internet. Probad otra vez con un enlace nuevo.",
+    "有一方的网络断了。请用新的链接再试一次。",
+  ],
+  "Your networks don’t let you connect": ["Vuestras redes no os dejan conectar", "你们的网络无法互相连接"],
+  "Try another network, for example a phone’s hotspot. Or set up a TURN server under “Connection”: one of you is enough.": [
+    "Probad con otra red, por ejemplo compartiendo internet desde un móvil. O poned un servidor TURN en «Conexión»: basta con que lo haga uno de los dos.",
+    "请换一个网络试试，例如手机热点。也可以在“连接”中设置 TURN 服务器，一方设置就够了。",
+  ],
+  "Two people are here already": ["Ya hay dos personas", "已经有两个人了"],
+  "This link works for two. If you should be one of them, ask for a new link.": [
+    "Este enlace es para dos. Si tú deberías ser una de ellas, pide un enlace nuevo.",
+    "这个链接只供两个人使用。如果你应该是其中之一，请要一个新的链接。",
+  ],
+  "This link doesn’t work any more": ["Este enlace ya no funciona", "这个链接已失效"],
+  "Links end after a day, or when they were used too often. Ask for a new one.": [
+    "Los enlaces caducan al cabo de un día, o si se usan demasiadas veces. Pide uno nuevo.",
+    "链接在一天后，或使用次数过多时失效。请要一个新的。",
+  ],
+  "No internet?": ["¿Sin internet?", "没有网络？"],
+  "BloodViewer can’t be reached. Check your connection and try again.": [
+    "No se puede llegar a BloodViewer. Comprueba tu conexión y prueba otra vez.",
+    "无法连接到 BloodViewer。请检查网络后再试。",
+  ],
+  "Open in another tab": ["Abierto en otra pestaña", "已在另一个标签页打开"],
+  "You go on in the other tab. You can close this one.": ["Sigue en la otra pestaña. Puedes cerrar esta.", "请在另一个标签页继续，这个可以关闭。"],
+  "Stopped, to be safe": ["Detenido por seguridad", "为了安全，已停止"],
+  "The two sides don’t have the same keys. Somebody may be in between. Make a new link and send it another way.": [
+    "Los dos lados no tienen las mismas claves. Puede haber alguien en medio. Cread un enlace nuevo y enviadlo por otro medio.",
+    "双方的密钥不一致，中间可能有别人。请创建新的链接，换一种方式发送。",
+  ],
+  "Three times the wrong digits": ["Tres veces los números equivocados", "三次输入错误"],
+  "Nothing of your screen was shown. If your helper really is who you think, ask them for a new link.": [
+    "No se ha enseñado nada de tu pantalla. Si quien te ayuda es de verdad quien crees, pídele un enlace nuevo.",
+    "你的屏幕没有被看到。如果帮助你的人确实是你认识的人，请向对方要一个新的链接。",
+  ],
+  "This link is damaged": ["Este enlace está dañado", "链接不完整"],
+  "A part of it is missing. Copy all of it, or ask for it again.": [
+    "Le falta una parte. Cópialo entero o pídelo otra vez.",
+    "缺少一部分。请复制完整的链接，或请对方重新发送。",
+  ],
+  "This page is too old for the link": ["Esta página es demasiado antigua para el enlace", "这个页面的版本太旧，打不开这个链接"],
+  "Load the page again.": ["Vuelve a cargar la página.", "请重新加载页面。"],
+  "Something went wrong": ["Algo ha ido mal", "出错了"],
+  "This browser is too old": ["Este navegador es demasiado antiguo", "这个浏览器太旧了"],
+  "BloodViewer never works without its encryption, and this browser can’t do it. Please update it, or use a new Chrome, Edge, Firefox or Safari.": [
+    "BloodViewer nunca funciona sin su cifrado, y este navegador no es capaz de hacerlo. Actualízalo o usa una versión nueva de Chrome, Edge, Firefox o Safari.",
+    "BloodViewer 绝不会在没有加密的情况下工作，而这个浏览器不支持。请更新浏览器，或使用新版的 Chrome、Edge、Firefox 或 Safari。",
+  ],
+
+  // Settings of the connection
+  "Most people need nothing here. If two networks don’t let you connect, a TURN server passes everything on. It can’t read any of it. One of you is enough to have one.": [
+    "La mayoría no necesita nada de esto. Si las dos redes no os dejan conectar, un servidor TURN lo transmite todo sin poder leer nada. Basta con que uno de los dos tenga uno.",
+    "大多数人不需要设置。如果两边的网络无法互相连接，TURN 服务器可以转发所有内容，但它什么也读不到。有一方设置就够了。",
+  ],
+  "Free account at ExpressTURN": ["Cuenta gratuita en ExpressTURN", "ExpressTURN 免费账户"],
+  "TURN server": ["Servidor TURN", "TURN 服务器"],
+  Username: ["Usuario", "用户名"],
+  Password: ["Contraseña", "密码"],
+  "Test the server": ["Probar el servidor", "测试服务器"],
+  "Testing…": ["Probando…", "正在测试…"],
+  "Works.": ["Funciona.", "可以使用。"],
+  "Wrong username or password.": ["Usuario o contraseña incorrectos.", "用户名或密码错误。"],
+  "No answer from this server.": ["Este servidor no responde.", "服务器没有响应。"],
+  "Your browser doesn’t accept this address.": ["Tu navegador no acepta esta dirección.", "浏览器不接受这个地址。"],
+  "Enter a server first.": ["Escribe primero un servidor.", "请先输入服务器。"],
+  "Hide my internet address: always use this server": [
+    "Ocultar mi dirección de internet: usar siempre este servidor",
+    "隐藏我的网络地址：始终使用这个服务器",
+  ],
+  "When I share: smooth movement instead of sharp text": [
+    "Cuando comparto: movimiento fluido en vez de texto nítido",
+    "共享时：优先画面流畅，而不是文字清晰",
+  ],
+  Save: ["Guardar", "保存"],
+  "A server address can’t contain spaces.": ["La dirección de un servidor no puede tener espacios.", "服务器地址不能包含空格。"],
+  "This server needs a username and a password.": ["Este servidor necesita usuario y contraseña.", "这个服务器需要用户名和密码。"],
+  "“Hide my internet address” needs a server.": ["«Ocultar mi dirección de internet» necesita un servidor.", "“隐藏我的网络地址”需要服务器。"],
+};
+
+/** The language that somebody has chosen, or the first one of the browser that we know. */
+function first() {
+  let chosen = null;
+  try {
+    chosen = localStorage.getItem(PLACE);
+  } catch {}
+  const wishes = [chosen, ...(navigator.languages ?? [])].map((wish) => String(wish).slice(0, 2).toLowerCase());
+  return wishes.find((wish) => wish in LANGUAGES) ?? "en";
+}
+
+let language = first();
+export const current = () => language;
+
+/** Everything that stands on the page now, so that it can change its language. */
+const shown = new Map();
+
+/** Says it in the language of the page. */
+export function t(english, ...values) {
+  if (english === "") return "";
+  const words = WORDS[english];
+  if (!words) console.error(`No translation: ${english}`);
+  const said = { es: words?.[0], zh: words?.[1] }[language] ?? english;
+  return said.replace(/\{(\d)\}/g, (_, at) => values[at]);
+}
+
+/** Writes it into an element. */
+export function put(target, english, ...values) {
+  shown.set(target, [english, values]);
+  const said = t(english, ...values);
+  // The same words again would make screen readers repeat them.
+  if (target.textContent !== said) target.textContent = said;
+}
+
+/** Names that are the same everywhere. */
+const NAMES = ["BloodViewer"];
+
+/** Takes over the English words that are written in index.html. */
+export function begin() {
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, (node) =>
+    node.parentElement.closest("noscript, script, style, #language") || !node.data.trim() ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT,
+  );
+  const nodes = [];
+  while (walker.nextNode()) nodes.push(walker.currentNode);
+  for (const node of nodes) {
+    const english = node.data.trim();
+    if (!NAMES.includes(english)) put(node, english);
+  }
+  document.documentElement.lang = LANGUAGES[language];
+}
+
+/** Changes the language of everything, and remembers it. */
+export function change(to) {
+  language = to;
+  try {
+    localStorage.setItem(PLACE, to);
+  } catch {}
+  document.documentElement.lang = LANGUAGES[language];
+  for (const [target, [english, values]] of shown) {
+    if (target.isConnected) put(target, english, ...values);
+    else shown.delete(target);
+  }
+}

@@ -39,9 +39,10 @@ export const PHONE = { width: 390, height: 844 };
 export const COMPUTER = { width: 1280, height: 800 };
 
 /** Opens a page as a new person, and collects everything that goes wrong in it. */
-export async function person(browser, url, { size = COMPUTER, before = spy } = {}) {
+export async function person(browser, url, { size = COMPUTER, before = spy, locale = "en-US" } = {}) {
   const context = await browser.newContext({
     viewport: size,
+    locale,
     ...(isFirefox ? {} : { hasTouch: size === PHONE, permissions: ["microphone", "clipboard-read", "clipboard-write"] }),
   });
   const page = await context.newPage();

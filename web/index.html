@@ -22,11 +22,18 @@
 </svg>
 
 <header>
-  <a class="name" href="/"><svg class="drop" aria-hidden="true"><use href="#drop"/></svg>BloodViewer <small>remote help</small></a>
-  <button class="quiet" data-do="settings"><svg aria-hidden="true"><use href="#gear"/></svg>Connection</button>
+  <a class="name" href="/"><svg class="drop" aria-hidden="true"><use href="#drop"/></svg><span>BloodViewer</span> <small>remote help</small></a>
+  <div class="tools">
+    <select id="language" aria-label="Language · Idioma · 语言">
+      <option value="en" lang="en">English</option>
+      <option value="es" lang="es">Español</option>
+      <option value="zh" lang="zh-Hans">中文</option>
+    </select>
+    <button class="quiet" data-do="settings"><svg aria-hidden="true"><use href="#gear"/></svg>Connection</button>
+  </div>
 </header>
 
-<noscript><p class="box">BloodViewer needs JavaScript.</p></noscript>
+<noscript><p class="box">BloodViewer needs JavaScript. · BloodViewer necesita JavaScript. · BloodViewer 需要 JavaScript。</p></noscript>
 
 <main>
   <section data-for="home">
@@ -55,7 +62,8 @@
       <div><h2>Did someone phone you about this?</h2>
       <p>Or did a warning on your screen send you here? Then close this page. Banks, Microsoft and the police never ask to see your screen.</p></div>
     </div>
-    <p>Whoever sent you the link will see everything on your screen. Close your bank and your email first. When your browser asks, choose the <b>entire screen</b>.</p>
+    <p>Whoever sent you the link will see everything on your screen. Close your bank and your email first.</p>
+    <p><b>When your browser asks, choose the entire screen.</b></p>
     <button class="main" data-do="screen">Share my screen</button>
     <p class="status" id="asked-status" role="status"></p>
     <button data-do="home">No, thank you</button>
@@ -137,7 +145,8 @@
 <dialog id="settings" aria-labelledby="settings-title">
   <form method="dialog" id="settings-form">
     <h2 id="settings-title">Connection</h2>
-    <p>Most people need nothing here. If two networks don’t let you connect, a TURN server passes everything on. It can’t read any of it. One of you is enough to have one, for example a free account at <a href="https://www.expressturn.com" target="_blank" rel="noopener">ExpressTURN</a>.</p>
+    <p>Most people need nothing here. If two networks don’t let you connect, a TURN server passes everything on. It can’t read any of it. One of you is enough to have one.</p>
+    <p><a href="https://www.expressturn.com" target="_blank" rel="noopener">Free account at ExpressTURN</a></p>
     <label for="turn">TURN server</label>
     <input id="turn" autocomplete="off" spellcheck="false" placeholder="turn:relay1.expressturn.com:3478">
     <label for="turn-user">Username</label>

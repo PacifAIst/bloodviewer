@@ -3,6 +3,7 @@
 
 // Whole sessions between two browser windows, with the real room in between.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { after, afterEach, before, test } from "node:test";
 import { serve } from "./server.mjs";
 import { flowing, isFirefox, launch, meet, person, PHONE, ring, share, spy, stage, traffic, until } from "./browser.mjs";
@@ -297,20 +298,68 @@ test("the page talks to nobody else, and tells the browser to be strict", async 
   assert.equal(await page.evaluate(() => document.cookie), "");
 });
 
-test("nothing is cut off, from a small phone to a large screen", async () => {
+test("everything is said in three languages", async () => {
+  // Every text in the program that looks like words for people.
+  const source = ["app.js", "settings.js"].map((name) => readFileSync(new URL(`../web/${name}`, import.meta.url), "utf8")).join("\n");
+  const code = source.replace(/^\s*(\/\/|\*|\/\*).*$/gm, "");
+  const said = [...code.matchAll(/"((?:[A-Z“{][^"\n]*[ .…][^"\n]*)|Copied|Finished|Talk)"/g)].map(([, words]) => words);
+  assert.ok(said.length > 50, `only ${said.length}`);
+  const page = await home();
+  const missing = await page.evaluate(async (said) => {
+    const { change, t } = await import("./languages.js");
+    const out = [];
+    const holes = (words) => (words.match(/\{\d\}/g) ?? []).sort().join();
+    for (const language of ["es", "zh"]) {
+      change(language);
+      for (const words of said) if (t(words, "{0}", "{1}", "{2}") === words || holes(t(words, "{0}", "{1}", "{2}")) !== holes(words)) out.push(`${language}: ${words}`);
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      while (walker.nextNode()) {
+        const words = walker.currentNode.data.trim();
+        const free = walker.currentNode.parentElement.closest("noscript, #language");
+        if (language === "zh" && !free && /[a-z]{2,}/i.test(words) && !/[\u4e00-\u9fff]/.test(words) && words !== "BloodViewer") out.push(`page, ${language}: ${words}`);
+      }
+    }
+    return out;
+  }, said);
+  assert.deepEqual(missing, []);
+  assert.deepEqual(page.problems, []);
+});
+
+test("everybody sees their own language, and can change it in the middle of a session", async () => {
+  const helper = await home({ locale: "es-ES" });
+  assert.equal(await helper.textContent("section:not([hidden]) h1"), "Ayuda a alguien con su ordenador");
+  assert.equal(await helper.getAttribute("html", "lang"), "es");
+  const { person: other } = await share(helper, opener({ locale: "zh-CN" }));
+  assert.equal(await other.textContent("section:not([hidden]) h1"), "对方正在看你的屏幕");
+  await helper.waitForFunction(() => /imágenes por segundo · directa$/.test(document.querySelector("#route").textContent));
+  await other.selectOption("#language", "en");
+  assert.equal(await other.textContent("section:not([hidden]) h1"), "Your helper sees your screen");
+  assert.equal(await other.title(), "Sharing your screen – BloodViewer");
+  await other.reload();
+  await until(other, "home");
+  assert.equal(await other.inputValue("#language"), "en", "the page remembers it");
+  // A language that we don't have.
+  assert.equal(await (await home({ locale: "fr-FR" })).textContent("section:not([hidden]) h1"), "Help someone with their computer");
+});
+
+test("nothing is cut off, from a small phone to a large screen, in any language", async () => {
   const page = await home();
   const names = await page.$$eval("section", (all) => all.map((section) => section.dataset.for));
-  for (const width of [320, 375, 768, 1024, 1440]) {
-    await page.setViewportSize({ width, height: 800 });
-    for (const name of names) {
-      const wide = await page.evaluate((name) => {
-        document.body.dataset.stage = name;
-        for (const section of document.querySelectorAll("section")) section.hidden = section.dataset.for !== name;
-        document.querySelector("#code").textContent = "888 888";
-        const small = [...document.querySelectorAll("button")].filter((button) => button.offsetParent && button.offsetHeight < 48);
-        return [document.documentElement.scrollWidth - innerWidth, small.length];
-      }, name);
-      assert.deepEqual([Math.max(0, wide[0]), wide[1]], [0, 0], `${name} at ${width}`);
+  for (const language of ["en", "es", "zh"]) {
+    for (const width of [320, 375, 768, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 800 });
+      if (await page.isVisible("#language")) await page.selectOption("#language", language);
+      for (const name of names) {
+        const wide = await page.evaluate((name) => {
+          document.body.dataset.stage = name;
+          for (const section of document.querySelectorAll("section")) section.hidden = section.dataset.for !== name;
+          document.querySelector("#code").textContent = "888 888";
+          const small = [...document.querySelectorAll("button, select")].filter((button) => button.offsetParent && button.offsetHeight < 48);
+          return [document.documentElement.scrollWidth - innerWidth, small.length];
+        }, name);
+        assert.deepEqual([Math.max(0, wide[0]), wide[1]], [0, 0], `${name} at ${width}, ${language}`);
+      }
+      await page.evaluate(() => (document.body.dataset.stage = "home"));
     }
   }
 });
