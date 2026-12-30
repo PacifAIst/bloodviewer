@@ -42,8 +42,8 @@ pub fn answer(head: str) -> Option<str> {
     for i in 1..lines.len() {
         let line: str = lines[i].clone()
         let at: u64 = line.find(":") ?? return .None
-        let name: str = std.text.ascii_lower_str(line[0..at])
-        let value: str = line[at + 1..line.len()].trim()
+        let name: str = std.text.ascii_lower_str(line[0..at].clone())
+        let value: str = line[at + 1..line.len()].clone().trim().clone()
         if name == "host" {
             if value != HOST { return .None }
             hosts += 1
