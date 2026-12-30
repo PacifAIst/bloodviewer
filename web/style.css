@@ -30,6 +30,8 @@ body {
 h1, h2 { color: var(--head); font-weight: 600; text-wrap: balance; }
 h1 { font-size: clamp(30px, 4.6vw, 46px); line-height: 1.12; letter-spacing: -.02em; }
 h1:focus-visible { outline: none; }
+/* Chinese breaks at commas, not in the middle of a word. */
+:is(h1, h2):lang(zh) { word-break: keep-all; overflow-wrap: anywhere; }
 h2 { font-size: 19px; line-height: 1.3; }
 p, li { text-wrap: pretty; }
 a { color: inherit; text-underline-offset: 4px; }
@@ -101,7 +103,7 @@ input::placeholder { color: var(--soft); opacity: 1; }
 .facts { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 12px; }
 .facts li { display: flex; align-items: center; gap: 14px; }
 .facts svg { color: var(--head); }
-.aside { padding: 16px 20px; border: 1px solid var(--hair); border-radius: 16px; font-size: 17px; }
+.aside { margin-top: 4px; padding: 16px 20px; border: 1px solid var(--hair); border-radius: 16px; font-size: 17px; }
 .box { display: flex; gap: 16px; padding: 20px; background: var(--card); border: 2px solid var(--head); border-radius: 16px; }
 .box svg { width: 34px; height: 34px; color: var(--head); }
 .box p { margin-top: 6px; }
@@ -114,6 +116,27 @@ input::placeholder { color: var(--soft); opacity: 1; }
 @keyframes breathe { 50% { opacity: .25; } }
 .problem { padding: 12px 16px; background: var(--card); border-left: 4px solid var(--head); border-radius: 0 12px 12px 0; }
 .mood { width: 56px; height: 56px; padding: 12px; color: var(--head); background: var(--card); border: 2px solid var(--edge); border-radius: 50%; }
+
+.hint { display: flex; align-items: center; gap: 12px; font-size: 17px; }
+.hint svg { color: var(--head); }
+.answer { justify-content: flex-start; gap: 18px; min-height: 88px; padding: 16px 20px; text-align: left; }
+.answer svg { width: 32px; height: 32px; color: var(--head); }
+.answer b, .answer small { display: block; }
+.answer b { font-size: 19px; }
+.answer small { margin-top: 4px; font-size: 16px; font-weight: 400; }
+button.big { min-height: 60px; font-size: 20px; }
+[data-paused] .live::before { animation: none; background: none; border: 2px solid var(--head); }
+
+/* Whatever has to be said wherever people are. */
+#note { position: fixed; z-index: 2; top: 16px; left: 50%; translate: -50%; width: max-content; max-width: calc(100% - 32px); padding: 14px 20px; background: var(--card); border: 2px solid var(--head); border-radius: 14px; animation: arrive var(--calm); }
+
+/* The window that stays on top of everything. */
+.small-window { min-height: 100dvh; justify-content: center; gap: 14px; padding: 14px 16px; border: 3px solid var(--button); }
+.small-window[data-paused] { border-color: var(--edge); }
+.small-window .live b { font-size: 18px; line-height: 1.25; }
+.small-window .row { flex-wrap: nowrap; }
+.small-window .row > button { flex: 1 1 0; min-width: 0; min-height: 56px; padding: 8px 10px; font-size: 18px; }
+.small-window:not([data-paused]) .when-paused, .small-window[data-paused] .when-on { display: none; }
 
 /* Six cells, on both sides the same, so that both people look at the same thing. */
 .cells { display: flex; gap: clamp(4px, 1.4vw, 8px); }
@@ -147,13 +170,17 @@ body:is([data-stage="home"], [data-stage="sharing"]) .art .late { animation-dela
 body:is([data-stage="code"], [data-stage="type"]) .art .badge { opacity: 1; }
 body:is([data-stage="code"], [data-stage="type"]) .art .line { stroke: var(--head); }
 @keyframes flow { from { offset-distance: 4%; opacity: 0; } 15%, 85% { opacity: 1; } to { offset-distance: 96%; opacity: 0; } }
+body[data-paused] .art .line { stroke: var(--edge) !important; stroke-dasharray: 2 12 !important; }
+body[data-paused] .art :is(.mini, .flow) { opacity: 0 !important; animation: none !important; }
 @media (max-width: 919px) {
   .art { max-width: 300px; }
   .art text { font-size: 22px; }
   /* There the words matter more, and the button has to be near. */
-  [data-stage="asked"] .art { display: none; }
+  :is([data-stage="question"], [data-stage="asked"]) .art { display: none; }
 }
-body:is([data-stage="start"], [data-stage="old"]) .art { visibility: hidden; }
+body[data-stage="start"] .art { visibility: hidden; }
+body:is([data-stage="old"], [data-stage="scam"]) .art { display: none; }
+body:is([data-stage="old"], [data-stage="scam"]) main { grid-template-columns: minmax(0, 560px); justify-content: center; }
 
 /* ---- The other screen ---- */
 [data-stage="watch"] :is(header, footer, .art) { display: none; }
@@ -161,6 +188,7 @@ body:is([data-stage="start"], [data-stage="old"]) .art { visibility: hidden; }
 #watch { height: 100dvh; gap: 0; background: #000; position: relative; animation: none; }
 #view { flex: 1; min-height: 0; overflow: auto; display: flex; overscroll-behavior: contain; }
 #view video { width: 100%; height: 100%; object-fit: contain; margin: auto; flex: none; }
+#watch[data-paused] video { visibility: hidden; }
 #view.near video { width: var(--wide); height: auto; max-width: none; }
 #watch .status { position: absolute; top: 16px; left: 50%; translate: -50%; width: max-content; max-width: calc(100% - 32px); padding: 10px 18px; background: var(--card); border: 1px solid var(--edge); border-radius: 14px; }
 .bar { display: flex; flex-wrap: wrap; justify-content: center; align-items: stretch; gap: 8px; padding: 12px 12px max(12px, env(safe-area-inset-bottom)); background: var(--back); border-top: 1px solid var(--hair); }

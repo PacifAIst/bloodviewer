@@ -67,13 +67,20 @@ export const until = (page, name, timeout = 20_000) =>
       throw new Error(`not "${name}" but: ${words}\n${page.problems.join("\n")}`, { cause: error });
     });
 
+/** The person says that they know the helper. */
+export async function known(page) {
+  await until(page, "question");
+  await page.click("[data-do=known]");
+  await until(page, "asked");
+}
+
 /** The helper makes a link, and the person opens it and shares the screen. */
 export async function ring(helper, open) {
   await helper.click("[data-do=invite]");
   await until(helper, "link");
   const link = await helper.inputValue("#link");
   const person = await open(link);
-  await until(person, "asked");
+  await known(person);
   await person.click("[data-do=screen]");
   return { person, link };
 }

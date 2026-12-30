@@ -66,16 +66,50 @@ const WORDS = {
   "They’re here. Connecting…": ["Ya está aquí. Conectando…", "对方来了，正在连接…"],
   Cancel: ["Cancelar", "取消"],
 
-  // The person opens it
-  "Show your screen to someone you trust": ["Enseña tu pantalla a alguien de confianza", "给你信任的人看你的屏幕"],
-  "Did someone phone you about this?": ["¿Te ha llamado alguien por teléfono para esto?", "是有人打电话叫你这样做的吗？"],
-  "Or did a warning on your screen send you here? Then close this page. Banks, Microsoft and the police never ask to see your screen.": [
-    "¿O te ha traído aquí un aviso en tu pantalla? Entonces cierra esta página. Ni los bancos, ni Microsoft, ni la policía te piden nunca ver tu pantalla.",
-    "还是屏幕上的警告让你来这里的？那就请关闭这个页面。银行、微软和警察绝不会要求看你的屏幕。",
+  // The person opens it, and the question about scams
+  "Who wants to see your screen?": ["¿Quién quiere ver tu pantalla?", "谁想看你的屏幕？"],
+  "Whoever sent the link": ["Quien envió el enlace", "发链接的人"],
+  "Please answer honestly, also if somebody has told you what to press.": [
+    "Responde con sinceridad, aunque alguien te haya dicho qué pulsar.",
+    "请如实回答，即使有人告诉过你该按哪个。",
   ],
-  "Whoever sent you the link will see everything on your screen. Close your bank and your email first.": [
-    "Quien te ha enviado el enlace verá todo lo que haya en tu pantalla. Cierra antes tu banco y tu correo.",
-    "发给你链接的人会看到你屏幕上的一切。请先关闭网上银行和邮箱。",
+  "Someone I know, or chose myself": ["Alguien que conozco o que he elegido yo", "我认识的人，或我自己找的人"],
+  "Family, a friend, a colleague, or a technician I looked for": [
+    "De la familia, una amistad, alguien del trabajo o un técnico que he buscado yo",
+    "家人、朋友、同事，或我自己找的技术人员",
+  ],
+  "Someone who contacted me": ["Alguien que me ha contactado", "主动联系我的人"],
+  "A call, a message, or a warning on my screen, even if they say they are from my bank or Microsoft": [
+    "Una llamada, un mensaje o un aviso en mi pantalla, aunque diga que es de mi banco o de Microsoft",
+    "来电、短信或屏幕上的警告，即使对方自称是银行或微软",
+  ],
+  "Banks, Microsoft and the police never ask to see your screen.": [
+    "Ni los bancos, ni Microsoft, ni la policía te piden nunca ver tu pantalla.",
+    "银行、微软和警察绝不会要求看你的屏幕。",
+  ],
+  "Stop here. This is how scams begin": ["Para aquí. Así empiezan las estafas", "请停在这里，诈骗就是这样开始的"],
+  "You have done nothing wrong, and nobody has seen your screen here.": [
+    "No has hecho nada malo, y aquí nadie ha visto tu pantalla.",
+    "你没有做错什么，也没有人在这里看到你的屏幕。",
+  ],
+  "Hang up, and don’t answer any more.": ["Cuelga y no respondas más.", "挂断电话，不要再回复。"],
+  "Call someone you trust. If it is about money, call your bank with the number on your card.": [
+    "Llama a alguien de confianza. Si se trata de dinero, llama a tu banco con el número que está en tu tarjeta.",
+    "打电话给你信任的人。如果涉及钱，请拨打银行卡上的号码联系银行。",
+  ],
+  "If they have already been in your computer, turn it off.": [
+    "Si ya han entrado en tu ordenador, apágalo.",
+    "如果对方已经进入过你的电脑，请关机。",
+  ],
+  "Did you press the wrong button? Then ask the person you know for a new link. This one stays closed.": [
+    "¿Has pulsado el botón equivocado? Pide un enlace nuevo a la persona que conoces. Este queda cerrado.",
+    "按错了吗？请向你认识的人要一个新的链接，这个链接不会再打开。",
+  ],
+  "Show your screen to your helper": ["Enseña tu pantalla a quien te ayuda", "给帮助你的人看你的屏幕"],
+  "Close your bank and your email first": ["Cierra antes tu banco y tu correo", "请先关闭网上银行和邮箱"],
+  "Your helper will see everything on your screen. You can pause or stop at any moment.": [
+    "Quien te ayuda verá todo lo que haya en tu pantalla. Puedes pausar o parar en cualquier momento.",
+    "帮助你的人会看到你屏幕上的一切。你随时可以暂停或停止。",
   ],
   "Press the red button.": ["Pulsa el botón rojo.", "按下红色按钮。"],
   "Choose the entire screen, and click on its picture.": ["Elige toda la pantalla y haz clic en su imagen.", "选择“整个屏幕”，再点击它的图片。"],
@@ -121,6 +155,25 @@ const WORDS = {
   // During the session
   "Your helper sees your screen": ["Quien te ayuda ve tu pantalla", "对方正在看你的屏幕"],
   "They can only look. They can’t click or type.": ["Solo puede mirar. No puede hacer clic ni escribir.", "对方只能看，不能点击，也不能输入。"],
+  "Pause before you open your bank or type a password.": [
+    "Pausa antes de abrir tu banco o escribir una contraseña.",
+    "打开网上银行或输入密码之前，请先暂停。",
+  ],
+  Paused: ["En pausa", "已暂停"],
+  "Your helper sees nothing now. Press “Go on” to show your screen again.": [
+    "Quien te ayuda no ve nada ahora. Pulsa «Seguir» para volver a enseñar tu pantalla.",
+    "对方现在什么都看不到。按“继续”再次显示你的屏幕。",
+  ],
+  Pause: ["Pausar", "暂停"],
+  "Go on": ["Seguir", "继续"],
+  "The small window stays on top of everything. If you close it, sharing pauses.": [
+    "La ventanita se queda encima de todo. Si la cierras, se pausa.",
+    "小窗口会一直显示在最前面。关闭它，共享就会暂停。",
+  ],
+  "They have paused. You see their screen again when they press “Go on”.": [
+    "La otra persona ha pausado. Verás su pantalla otra vez cuando pulse «Seguir».",
+    "对方已暂停。对方按“继续”后，你会再次看到屏幕。",
+  ],
   "Stop sharing": ["Dejar de compartir", "停止共享"],
   Talk: ["Hablar", "说话"],
   "Stop talking": ["Dejar de hablar", "停止说话"],
@@ -263,10 +316,10 @@ export function put(target, english, ...values) {
 /** Names that are the same everywhere. */
 const NAMES = ["BloodViewer"];
 
-/** Takes over the English words that are written in index.html. */
-export function begin() {
-  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, (node) =>
-    node.parentElement.closest("noscript, script, style, #language") || !node.data.trim() ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT,
+/** Takes over the English words that are written in a piece of index.html. */
+export function adopt(piece) {
+  const walker = document.createTreeWalker(piece, NodeFilter.SHOW_TEXT, (node) =>
+    node.parentElement?.closest("noscript, script, style, #language") || !node.data.trim() ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT,
   );
   const nodes = [];
   while (walker.nextNode()) nodes.push(walker.currentNode);
@@ -274,6 +327,10 @@ export function begin() {
     const english = node.data.trim();
     if (!NAMES.includes(english)) put(node, english);
   }
+}
+
+export function begin() {
+  adopt(document.body);
   document.documentElement.lang = LANGUAGES[language];
 }
 

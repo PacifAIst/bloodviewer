@@ -30,6 +30,10 @@
   <symbol id="zoom" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="m21 21-5.5-5.5M10.5 7.5v6M7.5 10.5h6"/></symbol>
   <symbol id="halt" viewBox="0 0 24 24"><rect x="5.5" y="5.5" width="13" height="13" rx="2" fill="currentColor"/></symbol>
   <symbol id="lock" viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10.5" rx="2"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/></symbol>
+  <symbol id="pause" viewBox="0 0 24 24"><path d="M8.5 5.5v13M15.5 5.5v13" stroke-width="4"/></symbol>
+  <symbol id="play" viewBox="0 0 24 24"><path d="M7 4.5v15L19.5 12Z" fill="currentColor"/></symbol>
+  <symbol id="people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 20.5c0-4 3-6.5 7-6.5s7 2.5 7 6.5M16 4.5a4 4 0 0 1 0 7M18.5 14.5c2 .9 3.5 2.9 3.5 6"/></symbol>
+  <symbol id="call" viewBox="0 0 24 24"><path d="M5 3h4l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2Z"/></symbol>
   <symbol id="heart" viewBox="0 0 24 24"><path d="M12 20.5 4.2 12.8a5 5 0 0 1 7.1-7.1l.7.7.7-.7a5 5 0 0 1 7.1 7.1Z"/></symbol>
   <symbol id="code-icon" viewBox="0 0 24 24"><path d="m8 7-5 5 5 5M16 7l5 5-5 5"/></symbol>
 </svg>
@@ -98,15 +102,34 @@
     <button class="quiet" data-do="stop"><span>Cancel</span></button>
   </section>
 
+  <section data-for="question">
+    <h1>Who wants to see your screen?</h1>
+    <p class="lead">Please answer honestly, also if somebody has told you what to press.</p>
+    <button class="answer" data-do="known"><svg aria-hidden="true"><use href="#people"/></svg><span><b>Someone I know, or chose myself</b> <small>Family, a friend, a colleague, or a technician I looked for</small></span></button>
+    <button class="answer" data-do="stranger"><svg aria-hidden="true"><use href="#call"/></svg><span><b>Someone who contacted me</b> <small>A call, a message, or a warning on my screen, even if they say they are from my bank or Microsoft</small></span></button>
+    <p class="hint"><svg aria-hidden="true"><use href="#warn"/></svg><span>Banks, Microsoft and the police never ask to see your screen.</span></p>
+  </section>
+
+  <section data-for="scam">
+    <svg class="mood" aria-hidden="true"><use href="#warn"/></svg>
+    <h1>Stop here. This is how scams begin</h1>
+    <p class="lead">You have done nothing wrong, and nobody has seen your screen here.</p>
+    <ol class="ways">
+      <li><span>Hang up, and don’t answer any more.</span></li>
+      <li><span>Call someone you trust. If it is about money, call your bank with the number on your card.</span></li>
+      <li><span>If they have already been in your computer, turn it off.</span></li>
+    </ol>
+    <p class="aside">Did you press the wrong button? Then ask the person you know for a new link. This one stays closed.</p>
+  </section>
+
   <section data-for="asked">
     <p class="step" data-at="1"><i></i><i></i><i></i><span>Step 1 of 3</span></p>
-    <h1>Show your screen to someone you trust</h1>
+    <h1>Show your screen to your helper</h1>
     <div class="box">
       <svg aria-hidden="true"><use href="#warn"/></svg>
-      <div><h2>Did someone phone you about this?</h2>
-      <p>Or did a warning on your screen send you here? Then close this page. Banks, Microsoft and the police never ask to see your screen.</p></div>
+      <div><h2>Close your bank and your email first</h2>
+      <p>Your helper will see everything on your screen. You can pause or stop at any moment.</p></div>
     </div>
-    <p>Whoever sent you the link will see everything on your screen. Close your bank and your email first.</p>
     <ol class="ways">
       <li><span>Press the red button.</span></li>
       <li><span>Choose the entire screen, and click on its picture.</span></li>
@@ -156,9 +179,14 @@
 
   <section data-for="sharing">
     <p class="step" data-at="3"><i></i><i></i><i></i><span>Step 3 of 3</span></p>
-    <h1>Your helper sees your screen</h1>
-    <p class="lead">They can only look. They can’t click or type.</p>
-    <button class="main" data-do="stop"><svg aria-hidden="true"><use href="#halt"/></svg><span>Stop sharing</span></button>
+    <h1 id="sharing-title">Your helper sees your screen</h1>
+    <p class="lead" id="sharing-words">They can only look. They can’t click or type.</p>
+    <div class="pair">
+      <button class="main" data-do="stop"><svg aria-hidden="true"><use href="#halt"/></svg><span>Stop sharing</span></button>
+      <button data-do="pause" class="big"><svg aria-hidden="true"><use href="#pause" class="pause-icon"/></svg><span class="pause-word">Pause</span></button>
+    </div>
+    <p class="hint"><svg aria-hidden="true"><use href="#lock"/></svg><span>Pause before you open your bank or type a password.</span></p>
+    <p class="hint" id="small-hint" hidden><svg aria-hidden="true"><use href="#sheets"/></svg><span>The small window stays on top of everything. If you close it, sharing pauses.</span></p>
     <button data-do="talk" class="talk"><svg aria-hidden="true"><use href="#mic"/></svg><span>Talk</span></button>
     <p class="status live" id="sharing-status" role="status"></p>
   </section>
@@ -197,6 +225,16 @@
 </footer>
 
 <audio id="sound" autoplay></audio>
+<p id="note" role="status" hidden></p>
+
+<!-- The small window that stays on top of everything while the screen is shared. -->
+<template id="small">
+  <p class="live"><b id="small-title">Your helper sees your screen</b></p>
+  <div class="row">
+    <button class="main" data-do="stop"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="5.5" y="5.5" width="13" height="13" rx="2" fill="currentColor"/></svg><span>Stop</span></button>
+    <button data-do="pause"><svg aria-hidden="true" viewBox="0 0 24 24"><path class="when-on" d="M8.5 5.5v13M15.5 5.5v13" stroke-width="4"/><path class="when-paused" d="M7 4.5v15L19.5 12Z" fill="currentColor"/></svg><span class="pause-word">Pause</span></button>
+  </div>
+</template>
 
 <dialog id="settings" aria-labelledby="settings-title">
   <form method="dialog" id="settings-form">

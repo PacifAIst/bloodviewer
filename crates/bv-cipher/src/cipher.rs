@@ -29,6 +29,8 @@ struct Call {
     waiting: Option<Vec<u8>>,
     /// The number of the key that the page knows about.
     reported: u32,
+    /// Person: whether the screen is hidden for a while.
+    hidden: bool,
     /// How many bytes of a picture have to stay readable: of key frames, and of all others.
     clear: (u8, u8),
 }
@@ -84,6 +86,7 @@ impl Cipher {
             session,
             waiting: None,
             reported: 0,
+            hidden: false,
             clear: (0, 0),
         });
         Vec::new()
@@ -125,6 +128,9 @@ impl Cipher {
     #[must_use]
     pub fn seal(&mut self, now: u64, stream: Stream, key_frame: bool, frame: &mut Vec<u8>) -> bool {
         self.call.as_mut().is_some_and(|call| {
+            if call.hidden && stream == Stream::Screen {
+                return false;
+            }
             let clear = match stream {
                 Stream::Screen if key_frame => call.clear.0,
                 Stream::Screen => call.clear.1,
@@ -216,6 +222,10 @@ impl Call {
             Order::Say(mut said) => {
                 self.session.seal(now, Stream::Data, 0, &mut said)?;
                 Ok(vec![to_channel(SAID, said)])
+            }
+            Order::Hide(hide) => {
+                self.hidden = hide;
+                Ok(Vec::new())
             }
             Order::Invite | Order::Open { .. } | Order::Begin | Order::Typed(_) | Order::End => {
                 Ok(Vec::new())

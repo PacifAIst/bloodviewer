@@ -40,6 +40,8 @@ pub enum Order {
     Typed(String),
     /// It is over. Forget the link and every key.
     End,
+    /// Person: from now on, no picture of the screen may leave (true), or it may again (false).
+    Hide(bool),
 }
 
 /// From the cipher to the page.
@@ -134,6 +136,7 @@ impl Order {
             Self::Say(message) => pack(8, &[message]),
             Self::Typed(text) => pack(9, &[text.as_bytes()]),
             Self::End => pack(10, &[]),
+            Self::Hide(hide) => pack(11, &[&[u8::from(*hide)]]),
         }
     }
 
@@ -145,11 +148,7 @@ impl Order {
             1 => {
                 let [helper, fragment] = parts(message)?;
                 Self::Open {
-                    helper: match helper {
-                        [0] => false,
-                        [1] => true,
-                        _ => return None,
-                    },
+                    helper: flag(helper)?,
                     fragment: text(fragment)?,
                 }
             }
@@ -168,8 +167,18 @@ impl Order {
             8 => Self::Say(one_part(message)?),
             9 => Self::Typed(one_text(message)?),
             10 => nothing(message).map(|()| Self::End)?,
+            11 => Self::Hide(flag(&one_part(message)?)?),
             _ => return None,
         })
+    }
+}
+
+/// Yes or no. Nothing else is read as either.
+fn flag(byte: &[u8]) -> Option<bool> {
+    match byte {
+        [0] => Some(false),
+        [1] => Some(true),
+        _ => None,
     }
 }
 
@@ -233,11 +242,16 @@ mod tests {
             Order::Say(bytes),
             Order::Typed(text),
             Order::End,
+            Order::Hide(true),
+            Order::Hide(false),
         ] {
             assert_eq!(Order::unpack(&order.pack()), Some(order));
         }
         // Whoever has made the link is the helper, so nothing else may be read as a yes or a no.
         assert_eq!(Order::unpack(&pack(1, &[&[2], b"x"])), None);
+        for unclear in [&[][..], &[2], &[0, 0]] {
+            assert_eq!(Order::unpack(&pack(11, &[unclear])), None);
+        }
     }
 
     #[test]

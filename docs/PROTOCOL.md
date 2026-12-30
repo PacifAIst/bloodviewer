@@ -76,8 +76,9 @@ A new offer in the middle of a session changes the way, not the keys.
 ### The channel
 
 After the first round, short messages go through one WebRTC data channel, `bloodviewer`, with the number 0. The first
-byte is 0 for a key message (stream `round`) and 1 for a message in the stream `data`. The only one so far is the single
-byte 1, from the person: the code was right.
+byte is 0 for a key message (stream `round`) and 1 for a message in the stream `data`. So far they
+are single bytes, all from the person: 1 for "the code was right", 2 for "my screen is hidden for a while", and 3 for
+"it is back".
 
 ## 4. Key rounds
 
@@ -162,6 +163,8 @@ The part that holds the keys enforces this table, not the page. So these hold ev
 - Nobody can control a helper.
 - Before the right code, no picture and no sound of the person leaves the device. The helper has to be heard,
   because somebody has to read the digits aloud.
+- While the person has paused, no picture of the screen leaves either. The worker that holds the keys refuses to seal
+  one until the page takes the pause back. Sound and key rounds go on.
 - A click that comes before the right code is thrown away, and its number is used up. Nobody can keep it and
   deliver it later.
 

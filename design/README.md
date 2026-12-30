@@ -42,9 +42,20 @@ One drawing goes along the whole way: the phone of the helper, the computer of t
 | Start page | Flows, to show the idea |
 | Waiting | Dotted |
 | The six digits | Dotted, with a lock in the middle |
+| Paused | Dotted again, and the phone is empty |
 | Sharing | Flows from the computer to the phone, and the phone shows the same window |
 
 It says in a picture what is happening, so nobody has to read a status. It has 2 KB and moves only for people who
 haven't asked their device for less movement.
 
 The brand mark is a drop with a mouse pointer cut out of it.
+
+## The question, and the small window
+
+- "Who wants to see your screen?" has two buttons that look the same. No red button, because that one always means "go
+  on". It asks who the person is and not who phoned first: a son may phone his mother, and scammers let people phone
+  them.
+- After "Someone who contacted me" there is no button any more. Whoever was wrong gets a new link from the person they
+  know.
+- The small window has one line and two buttons. It has a thick red frame while the screen can be seen, and a thin one
+  during a pause.

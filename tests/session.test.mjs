@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { after, afterEach, before, test } from "node:test";
 import { serve } from "./server.mjs";
-import { flowing, isFirefox, launch, meet, person, PHONE, ring, share, spy, stage, traffic, until } from "./browser.mjs";
+import { flowing, isFirefox, known, launch, meet, person, PHONE, ring, share, spy, stage, traffic, until } from "./browser.mjs";
 
 let server, browser;
 const pages = [];
@@ -145,7 +145,7 @@ test("everybody can stop, and nothing goes on", async () => {
     }
     // The link has done its work. Whoever finds it later is alone in the room.
     const late = await open(link);
-    await until(late, "asked");
+    await known(late);
     await late.click("[data-do=screen]");
     await until(late, "waiting");
     await late.waitForTimeout(500);
@@ -157,11 +157,12 @@ test("a third person is sent away, and the session goes on", async () => {
   const helper = await home();
   const { link } = await share(helper, open);
   const third = await open(link);
-  await until(third, "asked");
+  await known(third);
   await third.click("[data-do=screen]");
   await until(third, "over");
   assert.equal(await title(third), "Two people are here already");
   assert.equal(await live(third), 0);
+  for (const page of pages.slice(0, 2)) await page.waitForFunction(() => /was sent away/.test(document.querySelector("#note:not([hidden])")?.textContent));
   await flowing(helper);
 });
 
@@ -183,9 +184,9 @@ test("loading the page again doesn't lose the link", async () => {
   await until(helper, "link");
   assert.equal(await helper.inputValue("#link"), link);
   const other = await open(link);
-  await until(other, "asked");
+  await known(other);
   await other.reload();
-  await until(other, "asked");
+  await known(other);
   await other.click("[data-do=screen]");
   await Promise.all([until(helper, "code"), until(other, "type")]);
 });
@@ -196,14 +197,176 @@ test("whoever leaves before the code can come back", async () => {
   await until(helper, "link");
   const link = await helper.inputValue("#link");
   const first = await open(link);
-  await until(first, "asked");
+  await known(first);
   await first.click("[data-do=home]");
   await until(first, "home");
   assert.equal(await stage(helper), "link");
   const other = await open(link);
-  await until(other, "asked");
+  await known(other);
   await other.click("[data-do=screen]");
   await Promise.all([until(helper, "code"), until(other, "type")]);
+});
+
+test("whoever was contacted by a stranger is stopped, and that link stays closed", async () => {
+  const helper = await home();
+  await helper.click("[data-do=invite]");
+  await until(helper, "link");
+  const link = await helper.inputValue("#link");
+  const other = await open(link);
+  await until(other, "question");
+  await other.click("[data-do=stranger]");
+  await until(other, "scam");
+  assert.equal(await other.textContent("section:not([hidden]) h1"), "Stop here. This is how scams begin");
+  assert.equal(await other.locator("section:not([hidden]) button").count(), 0, "there is nothing to press");
+  assert.equal(await other.evaluate(() => window.seen.sockets.length), 0, "the other side learns nothing");
+  // Again, in the same browser: a new tab, and after going away.
+  for (const page of [await other.context().newPage(), other]) {
+    await page.goto("about:blank");
+    await page.goto(link);
+    await until(page, "scam");
+  }
+  assert.equal(await stage(helper), "link");
+  // What it remembers doesn't open the link.
+  const kept = await other.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]));
+  assert.ok(!kept.includes(link.split("#")[1]));
+  // A new link, from somebody they know, works.
+  await helper.click("section:not([hidden]) [data-do=stop]");
+  await helper.click("section:not([hidden]) [data-do=home]");
+  await helper.click("[data-do=invite]");
+  await until(helper, "link");
+  await other.goto("about:blank");
+  await other.goto(await helper.inputValue("#link"));
+  await until(other, "question");
+});
+
+/** The small window, as the page has it. This works in every browser. */
+const small = {
+  open: (page) => page.waitForFunction(() => window.documentPictureInPicture.window?.document.querySelector("#small-title")?.textContent, null, { timeout: 8_000 }),
+  title: (page) => page.evaluate(() => window.documentPictureInPicture.window.document.querySelector("#small-title").textContent),
+  press: (page, name) => page.evaluate((name) => window.documentPictureInPicture.window.document.querySelector(`[data-do=${name}]`).click(), name),
+  close: (page) => page.evaluate(() => window.documentPictureInPicture.window.close()),
+};
+
+/** Types like a person, so that the browser allows the small window. */
+async function shareAndFloat(helper) {
+  const met = await meet(helper, open);
+  await met.person.locator("#typed").pressSequentially(met.code.replace(" ", ""), { delay: 30 });
+  await small.open(met.person);
+  await Promise.all([until(helper, "watch"), until(met.person, "sharing")]);
+  await flowing(helper);
+  return met;
+}
+const still = async (helper) => {
+  await helper.waitForTimeout(700);
+  const before = (await traffic(helper)).decoded;
+  await helper.waitForTimeout(1_500);
+  assert.equal((await traffic(helper)).decoded, before, "the screen can still be seen");
+};
+const sees = (page, id, words) => page.waitForFunction(([id, words]) => document.querySelector(id).textContent.includes(words), [id, words]);
+const go = "section:not([hidden]) [data-do=pause]";
+
+test("a small window stays on top, with a pause and a stop", async () => {
+  const helper = await home();
+  const { person: other } = await shareAndFloat(helper);
+  assert.equal(await small.title(other), "Your helper sees your screen");
+  assert.ok(await other.isVisible("#small-hint"));
+  await small.press(other, "pause");
+  await sees(helper, "#watch-status", "They have paused");
+  assert.equal(await helper.evaluate(() => getComputedStyle(document.querySelector("#screen")).visibility), "hidden");
+  await still(helper);
+  assert.equal(await small.title(other), "Paused");
+  assert.equal(await other.textContent("#sharing-title"), "Paused");
+  assert.equal(await other.title(), "Paused");
+  await small.press(other, "pause");
+  await helper.waitForFunction(() => document.querySelector("#watch-status").textContent === "");
+  await flowing(helper);
+  await small.press(other, "stop");
+  await Promise.all([until(helper, "over"), until(other, "over")]);
+  assert.equal(await live(other), 0);
+  assert.equal(await other.evaluate(() => window.documentPictureInPicture.window), null, "the small window is gone too");
+  for (const page of [helper, other]) assert.deepEqual(real(page.problems), []);
+});
+
+test("closing the small window hides the screen, and it comes back together with the picture", async () => {
+  const helper = await home();
+  const { person: other } = await shareAndFloat(helper);
+  await small.close(other);
+  await sees(helper, "#watch-status", "They have paused");
+  await still(helper);
+  assert.equal(await other.innerText(go), "Go on");
+  await other.click(go);
+  await small.open(other);
+  await flowing(helper);
+  assert.equal(await other.innerText(go), "Pause");
+});
+
+test("without the small window, everything is on the page", async () => {
+  const helper = await home();
+  const { person: other } = await share(helper, opener({ before: `(${spy})(); delete window.documentPictureInPicture;` }));
+  assert.equal(await other.isVisible("#small-hint"), false);
+  await other.click(go);
+  await sees(helper, "#watch-status", "They have paused");
+  await still(helper);
+  await other.click(go);
+  await flowing(helper);
+});
+
+test("a mistake in the page can't show a hidden screen", async () => {
+  const helper = await home();
+  const { person: other } = await share(helper, open);
+  await other.click(go);
+  await sees(helper, "#watch-status", "They have paused");
+  await other.evaluate(async () => {
+    const [, picture] = window.seen.calls.at(-1).getSenders();
+    await picture.replaceTrack(window.seen.screens[0]);
+  });
+  await still(helper);
+});
+
+test("somebody in between, with the link and the server in their hands, sees nothing", async () => {
+  // The person is sent to another room. There, the attacker plays the helper. In the real room, the attacker plays the
+  // person. Both ends use the real program, so everything fits, except for the digits.
+  const helper = await home();
+  await helper.click("[data-do=invite]");
+  await until(helper, "link");
+  const link = await helper.inputValue("#link");
+  const fragment = link.split("#")[1];
+  const detour = `(${spy})(); (${() => {
+    const Socket = window.WebSocket;
+    window.WebSocket = class extends Socket {
+      constructor(url) {
+        super(url.replace(/\/r\/[0-9a-f]{8}/, "/r/00000000"));
+      }
+    };
+  }})();`;
+  const falseHelper = await open(undefined, {
+    before: `${detour} sessionStorage.setItem("link", ${JSON.stringify(JSON.stringify({ fragment, helper: true }))});`,
+  });
+  await until(falseHelper, "link");
+  const other = await open(link, { before: detour });
+  await known(other);
+  await other.click("[data-do=screen]");
+  await Promise.all([until(falseHelper, "code"), until(other, "type")]);
+  const falsePerson = await open(link);
+  await known(falsePerson);
+  await falsePerson.click("[data-do=screen]");
+  await Promise.all([until(helper, "code"), until(falsePerson, "type")]);
+
+  // The real helper reads the real digits aloud, over the phone.
+  const code = await helper.textContent("#code");
+  assert.notEqual(code, await falseHelper.textContent("#code"), "this happens once in a million times");
+  for (const tries of [2, 1]) {
+    await other.fill("#typed", "");
+    await other.fill("#typed", code);
+    await sees(other, "#type-status", `Tries left: ${tries}`);
+  }
+  await other.fill("#typed", "");
+  await other.fill("#typed", code);
+  await until(other, "over");
+  assert.equal(await title(other), "Three times the wrong digits");
+  assert.equal(await live(other), 0);
+  assert.equal((await traffic(falseHelper)).received, 0, "not one picture has left");
+  assert.equal(await falseHelper.evaluate(() => document.querySelector("#screen").srcObject), null);
 });
 
 test("a phone can't share its screen, and says so", async () => {
@@ -243,7 +406,7 @@ test("someone who doesn't want to share is not asked again", async () => {
       navigator.mediaDevices.getDisplayMedia = () => Promise.reject(new DOMException("Permission denied", "NotAllowedError"));
     },
   });
-  await until(other, "asked");
+  await known(other);
   await other.click("[data-do=screen]");
   await other.waitForFunction(() => /Nothing was shared/.test(document.querySelector("#asked-status").textContent));
   assert.equal(await stage(other), "asked");

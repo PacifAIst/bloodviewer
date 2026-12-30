@@ -227,6 +227,24 @@ fn details_of(number: u32, text: &str) -> Report {
 }
 
 #[test]
+fn a_hidden_screen_stays_hidden() {
+    let mut pair = Pair::trusted();
+    assert!(pair.frame(0, PERSON, Stream::Screen, b"frame").is_some());
+    pair.order(1_000, PERSON, Order::Hide(true));
+    for second in 1..=130 {
+        let now = second * 1_000;
+        pair.tick(now);
+        assert_eq!(pair.frame(now, PERSON, Stream::Screen, b"bank"), None);
+        // They can go on talking, and the keys go on changing.
+        assert!(pair.frame(now, PERSON, Stream::Sound, b"wait").is_some());
+        assert!(pair.frame(now, HELPER, Stream::Sound, b"okay").is_some());
+    }
+    pair.order(131_000, PERSON, Order::Hide(false));
+    let frame = pair.frame(131_000, PERSON, Stream::Screen, b"frame");
+    assert_eq!(frame.unwrap(), b"frame");
+}
+
+#[test]
 fn wrong_codes() {
     let mut pair = Pair::connected();
     let code = pair.code();

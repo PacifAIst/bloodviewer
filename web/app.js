@@ -22,11 +22,16 @@ const OFFER_MS = 1_500;
 
 const TRIES = 3;
 
-/** A short message to the helper: the code was right. */
+/** Short messages to the helper: the code was right, the screen is hidden for a while, and it is back. */
 const TRUSTED = 1;
+const PAUSED = 2;
+const BACK = 3;
 
 /** Where the link waits in case somebody loads the page again. Gone as soon as there are keys. */
 const PLACE = "link";
+/** The rooms of links that came from a stranger. They stay closed here, for as long as a link lives, and longer. */
+const CLOSED = "closed";
+const CLOSED_MS = 3 * 24 * 60 * 60 * 1_000;
 
 const $ = (id) => document.getElementById(id);
 /** Says something in the language of the page. All words are in languages.js. */
@@ -49,6 +54,11 @@ let code = "";
 let trusted = false;
 /** How many wrong codes are left. Only for the words: the key worker does the counting that matters. */
 let left = 0;
+/** Whether the screen is hidden for a while, on both sides. */
+let paused = false;
+/** The small window that stays on top of everything, while there is one. */
+let small = null;
+let noteTimer = 0;
 let connecting = null;
 let failed = false;
 let lost = null;
@@ -99,12 +109,15 @@ function drawEnds() {
   // At the end the link is gone already, but nobody has changed places.
   if (stage() === "over") return;
   const isPerson = link && !link.helper;
-  say("of-helper", isPerson ? "Your helper" : "You");
+  // Before the question is answered, nobody knows whether they are a helper.
+  const sender = stage() === "question" ? "Whoever sent the link" : "Your helper";
+  say("of-helper", isPerson ? sender : "You");
   say("of-person", isPerson ? "You" : "The person you help");
 }
 
 function nameTab() {
-  document.title = t(stage() === "sharing" ? "Sharing your screen – BloodViewer" : "BloodViewer – remote help with one link");
+  const words = paused ? "Paused" : "Sharing your screen – BloodViewer";
+  document.title = t(stage() === "sharing" ? words : "BloodViewer – remote help with one link");
 }
 
 const REASONS = {
@@ -134,6 +147,14 @@ function over(why) {
   go("over");
 }
 
+/** Says something for a few seconds, wherever people are. */
+function note(words) {
+  say("note", words);
+  $("note").hidden = false;
+  clearTimeout(noteTimer);
+  noteTimer = setTimeout(() => ($("note").hidden = true), 10_000);
+}
+
 /** Lets go of everything: the screen, the microphone, the connection, the link and all keys. */
 function leave() {
   stopCall();
@@ -148,7 +169,9 @@ function leave() {
   keys?.end();
   link = null;
   keep(null);
-  hasKey = trusted = false;
+  hasKey = trusted = paused = false;
+  document.body.removeAttribute("data-paused");
+  closeSmall();
   code = "";
   awake?.release().catch(() => {});
   awake = null;
@@ -194,10 +217,34 @@ function arrive() {
   go("home");
 }
 
+/** The links that this browser doesn't open any more. */
+function closedRooms() {
+  try {
+    const all = Object.entries(JSON.parse(localStorage.getItem(CLOSED)) ?? {});
+    return Object.fromEntries(all.filter(([, since]) => Date.now() - since < CLOSED_MS));
+  } catch {
+    return {};
+  }
+}
+
+/** Somebody has contacted this person first. There is no way back for this link, or a scammer would explain it. */
+function stranger() {
+  if (!link) return;
+  try {
+    // The name of the room says nothing about the secret in the link.
+    localStorage.setItem(CLOSED, JSON.stringify({ ...closedRooms(), [link.room]: Date.now() }));
+  } catch {}
+  leave();
+  go("scam");
+}
+
 function hasLink({ helper, fragment, room: name }) {
   link = { fragment, room: name, helper };
   keep({ fragment, helper });
-  if (!helper) return go(navigator.mediaDevices?.getDisplayMedia ? "asked" : "phone");
+  if (!helper) {
+    if (name in closedRooms()) return leave(), go("scam");
+    return go(navigator.mediaDevices?.getDisplayMedia ? "question" : "phone");
+  }
   $("link").value = `${location.origin}/#${fragment}`;
   $("share").hidden = !navigator.share;
   showCopied(false);
@@ -233,7 +280,7 @@ async function fromRoom(what, { letter, code: why } = {}) {
       }
       break;
     case "knock":
-      say(link.helper ? "link-status" : "waiting-status", "Somebody else has opened this link too, and was sent away.");
+      note("Somebody else has opened this link too, and was sent away.");
       break;
     case "letter":
       keys.fromRoom(letter);
@@ -346,7 +393,7 @@ async function fromKeys(what, news) {
     case "checked":
       return checked(news.answer);
     case "said":
-      if (link?.helper && news.message[0] === TRUSTED && !trusted) watch();
+      if (link?.helper) heard(news.message[0]);
       break;
     case "refused":
       return over({ keys: "keys", code: "code", link: "used" }[news.why]);
@@ -390,22 +437,118 @@ async function checked(answer) {
     return say("type-status", "Those are not the right digits. Ask your helper to read them once more. Tries left: {0}", left);
   }
   trusted = true;
+  // The digits were just typed, so the browser still allows this. The helper doesn't wait for it.
+  openSmall();
   keys.say(new Uint8Array([TRUSTED]));
   await call.show(screen);
   say("sharing-status", "");
+  drawPaused();
   go("sharing");
+}
+
+/** Helper: what the person's page says. */
+function heard(what) {
+  if (what === TRUSTED && !trusted) watch();
+  if (trusted && (what === PAUSED || what === BACK)) {
+    paused = what === PAUSED;
+    drawWatch();
+  }
+}
+
+/** Person: hides the screen for a while, or shows it again. The key worker keeps to it, whatever happens here. */
+async function pause(hide) {
+  if (!trusted || !call || link.helper || paused === hide) return;
+  paused = hide;
+  keys.hide(hide);
+  drawPaused();
+  await call.show(hide ? null : screen);
+  keys.say(new Uint8Array([hide ? PAUSED : BACK]));
+}
+
+function drawPaused() {
+  document.body.toggleAttribute("data-paused", paused);
+  nameTab();
+  say("sharing-title", paused ? "Paused" : "Your helper sees your screen");
+  say("sharing-words", paused ? "Your helper sees nothing now. Press “Go on” to show your screen again." : "They can only look. They can’t click or type.");
+  for (const place of [document, small?.document]) {
+    for (const word of place?.querySelectorAll(".pause-word") ?? []) put(word, paused ? "Go on" : "Pause");
+  }
+  document.querySelector(".pause-icon").setAttribute("href", paused ? "#play" : "#pause");
+  $("small-hint").hidden = !small;
+  if (!small) return;
+  small.document.body.toggleAttribute("data-paused", paused);
+  put(small.document.getElementById("small-title"), paused ? "Paused" : "Your helper sees your screen");
+}
+
+/**
+ * A window that stays on top of everything, so that nobody forgets that they are seen, and "Stop" is always near.
+ * Browsers open it only just after a click or a key. Safari has nothing like it, and shows its own sign instead.
+ */
+async function openSmall() {
+  if (small || !window.documentPictureInPicture) return;
+  let made;
+  try {
+    made = await documentPictureInPicture.requestWindow({ width: 360, height: 168, disallowReturnToOpener: true });
+  } catch {
+    return;
+  }
+  // The session may be over by now.
+  if (!trusted) return made.close();
+  small = made;
+  const page = made.document;
+  const look = page.createElement("link");
+  look.rel = "stylesheet";
+  look.href = new URL("style.css", location.href).href;
+  page.head.append(look);
+  page.title = "BloodViewer";
+  page.documentElement.lang = document.documentElement.lang;
+  page.body.className = "small-window";
+  page.body.append(page.importNode($("small").content, true));
+  languages.adopt(page.body);
+  page.addEventListener("click", clicked);
+  // Whoever closes it doesn't want to be seen any more, or doesn't know what it was. Both are safe this way.
+  made.addEventListener("pagehide", () => {
+    if (small !== made) return;
+    small = null;
+    tell(async () => {
+      if (!trusted) return;
+      await pause(true);
+      drawPaused();
+    });
+  });
+  drawPaused();
+}
+
+function closeSmall() {
+  const old = small;
+  small = null;
+  old?.close();
+}
+
+/** The button for both: from the page it also brings the small window back. */
+async function pauseOrGoOn() {
+  if (paused) await openSmall();
+  tell(() => pause(!paused));
 }
 
 function watch() {
   trusted = true;
   $("screen").srcObject = call.screen;
-  say("watch-status", "Here comes their screen…");
-  $("screen").onloadeddata = () => say("watch-status", "");
+  $("screen").onloadeddata = drawWatch;
+  drawWatch();
   play($("screen"));
   zoom(false);
   $("full").hidden = !(document.fullscreenEnabled || $("screen").webkitEnterFullscreen);
   go("watch");
   stayAwake();
+}
+
+/** The words on top of the other screen. */
+function drawWatch() {
+  $("watch").toggleAttribute("data-paused", paused);
+  const waits = $("screen").readyState < 2 ? "Here comes their screen…" : "";
+  const looking = "The connection is lost. Looking for a new way…";
+  say("watch-status", lost !== null ? looking : paused ? "They have paused. You see their screen again when they press “Go on”." : waits);
 }
 
 function stayAwake() {
@@ -444,13 +587,14 @@ async function second() {
   } else if (now - lost > LOST_MS) return over("lost");
   else if (now - asked > REROUTE_AGAIN_MS) await reroute();
 
-  const looking = lost === null ? "" : "The connection is lost. Looking for a new way…";
   if (stage() === "watch") {
-    if (looking || $("screen").readyState >= 2) say("watch-status", looking);
+    drawWatch();
     const words = relayed ? "{0} × {1} · {2} pictures a second · through your TURN server" : "{0} × {1} · {2} pictures a second · direct";
-    if (size) say("route", words, ...size, speed);
+    if (paused) say("route", "");
+    else if (size) say("route", words, ...size, speed);
   }
-  if (stage() === "sharing") say("sharing-status", looking || (relayed ? "Connected through a TURN server." : "Connected directly."));
+  const looking = "The connection is lost. Looking for a new way…";
+  if (stage() === "sharing") say("sharing-status", lost !== null ? looking : (relayed ? "Connected through a TURN server." : "Connected directly."));
 }
 
 /** Only the helper's side makes offers. The other side asks it to. */
@@ -564,6 +708,9 @@ async function copy() {
 }
 
 const ACTIONS = {
+  known: () => tell(() => (link ? go("asked") : null)),
+  stranger: () => tell(stranger),
+  pause: pauseOrGoOn,
   invite: () => tell(() => keys.invite()),
   copy,
   share: () => navigator.share({ title: "BloodViewer", text: t("Open this link on your computer, so that I can help you:"), url: $("link").value }).catch(() => {}),
@@ -588,11 +735,12 @@ const ACTIONS = {
   },
 };
 
-document.addEventListener("click", ({ target }) => {
+function clicked({ target }) {
   // Sound that the browser has held back may start now.
   if ($("sound").paused && $("sound").srcObject) play($("sound"));
   ACTIONS[target.closest("[data-do]")?.dataset.do]?.();
-});
+}
+document.addEventListener("click", clicked);
 $("typing").addEventListener("submit", (event) => {
   event.preventDefault();
   tell(type);

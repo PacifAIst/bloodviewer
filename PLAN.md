@@ -3,7 +3,7 @@
 
 # BloodViewer: build plan
 
-**Status, 30 December 2026: step 0 is done. A connector written in Blood moves the mouse of a real Windows when a page in Edge asks for it. It is 443 KB. Step 1 is done as well: the encryption has its own labels, a typed code, and a second implementation that gets the same bytes. Step 2 is online at [bloodviewer.pages.dev](https://bloodviewer.pages.dev): a phone sees the screen of a computer, without installing anything. Everything else is still a plan.**
+**Status, 30 December 2026: step 0 is done. A connector written in Blood moves the mouse of a real Windows when a page in Edge asks for it. It is 443 KB. Step 1 is done as well: the encryption has its own labels, a typed code, and a second implementation that gets the same bytes. Step 2 is online at [bloodviewer.pages.dev](https://bloodviewer.pages.dev): a phone sees the screen of a computer, without installing anything. Step 3 asks about scams first, and keeps "Stop" and "Pause" on top of everything. Everything else is still a plan.**
 
 Remote help for people who have never done it before. Open a link, press "Share my screen", and the person you trust can see it. If they need to click for you, one tiny program written in [Blood](https://github.com/anomalyco/blood) lets them. Everything is encrypted from device to device with post-quantum keys.
 
@@ -102,13 +102,13 @@ Remote help is the tool of phone scammers. [Unhand](https://unhand.space) exists
 
 | Rule | How |
 |---|---|
-| **Ask first** | Before sharing: "Did someone phone you, or did a warning on your screen tell you to do this?" *Yes* leads to a calm page: hang up, call someone you know. It offers no way around it for that link |
+| **Ask first** | Before sharing: "Who wants to see your screen?" *Someone I know, or chose myself* goes on. *Someone who contacted me* leads to a calm page: hang up, call someone you trust. It has no button to go on, and that link stays closed in this browser |
 | **See is not control** | Every session starts with seeing only. Control is a second yes, and ends with the session |
 | **The code is typed, not compared** | The person types the six digits. That proves nobody sits in between |
-| **Never hidden** | A small window on top of everything says who can click, with a large "Stop". There is no silent mode, and no setting for one |
+| **Never hidden** | A small window on top of everything says what the helper can do, with "Stop" and "Pause". Whoever closes it is no longer seen: the picture pauses until the window is back. There is no silent mode, and no setting for one. Safari can't open such a window, so there the buttons are only on the page |
 | **Your hand wins** | If the pointer isn't where the connector left it, the person has moved the mouse, and the helper waits 2 seconds. This needs no spying on the mouse |
 | **Nothing stays behind** | The connector ends with the session. It never starts with the PC, never updates itself and saves nothing |
-| **Protect the bank** | Before sharing, the page says: close your bank, the helper sees everything |
+| **Protect the bank** | Before sharing, the page says: close your bank, the helper sees everything. "Pause" hides the screen for a moment, and the part that holds the keys refuses every picture meanwhile |
 | **Unhand must catch us** | The connector uses the normal Windows function that marks its clicks as made by a program. It never pretends to be a real mouse. Our tests run Unhand and must see it cut the connection |
 
 People who have Unhand and really want help press its "Pause for half an hour". We don't ask for an exception.
@@ -230,7 +230,7 @@ Limits that the build checks. If one is broken, the build fails.
 
 | | Limit | Measured in step 0 |
 |---|---|---|
-| Page, first load, compressed | 500 KB | **256 KB**, of which 151 KB are the encryption, 71 KB the fonts and 8 KB the three languages |
+| Page, first load, compressed | 500 KB | **260 KB**, of which 151 KB are the encryption, 71 KB the fonts and 9 KB the three languages |
 | Connector for Windows | 1 MB | **443 KB**, 224 KB as a zip |
 | Connector, memory | 15 MB | 13.4 MB, of which 3.4 MB are its own |
 | Connector, processor when nobody moves the mouse | about 0% | |
@@ -308,7 +308,7 @@ Plus VAT. **Only helpers count.** The people who are helped are always free, and
 | 0 | **Proof of Blood** | **Done, 30 December 2026.** GitHub Actions builds a connector on Windows that moves the pointer when a test page tells it to. Size and memory are known |
 | 1 | **Encryption** | **Done, 30 December 2026.** All tests of Tailzap pass with the new labels, and the Python program recomputes a recorded session |
 | 2 | **See only, in three languages** | **Done, 30 December 2026.** Two computers on different networks share a screen, and a phone can watch. Works in the newest Chrome, Edge and Firefox, and in Chrome 141 |
-| 3 | **Scam question, typed code, Stop** | Without the right code nothing is shown. A program in between is always noticed |
+| 3 | **Scam question, typed code, Stop** | **Done, 31 December 2026.** Without the right code nothing is shown. A program in between is always noticed |
 | 4 | **Control on Windows** | A first version has been sent to the Store. The helper opens Notepad and writes "¡Olé, señor!" from a phone and from a Mac |
 | 5 | **Attack it** | See section 14 |
 | 6 | **Look, with UI UX Pro Max** (done early, right after step 2) | Five people who aren't technical get help without instructions |
@@ -337,10 +337,15 @@ Steps 2 and 3 are useful without the connector, so they can go online first.
 - The screen isn't even handed to the connection before the right code. If the page did it by mistake, the key worker refuses it, and a test makes that mistake on purpose.
 - On a phone, the screen of a computer is small. So there is a button that brings it closer, and one finger moves it.
 
+**What step 3 has shown**
+
+- Someone in between, with the link *and* the server in their hands, plays the helper for one side and the person for the other, with our own program. The digits don't match, and not one picture leaves. A test repeats this attack.
+- Chrome, Edge and Firefox can keep a small window on top of everything. Only Safari can't.
+- Three protections switched off on purpose, and each time a test noticed.
+
 **What step 2 has left**
 
 - Real people with a real phone, an iPhone, a Mac and Safari. So far only robots in Chrome, Edge and Firefox have used it.
-- A window that keeps "Stop" on top of everything (step 3).
 
 **What step 0 has left for step 4**
 

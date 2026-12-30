@@ -80,6 +80,8 @@ export class Keys {
   say = (message) => this.#order(8, message);
   typed = (code) => this.#order(9, code);
   end = () => this.#order(10);
+  /** Whether the screen is hidden for a while. No picture passes then, whatever the page does. */
+  hide = (hidden) => this.#order(11, new Uint8Array([hidden ? 1 : 0]));
 
   /** Sends the frames of one line through the worker: "sound out", "sound in", "screen out", "screen in". */
   transform = (way) => new RTCRtpScriptTransform(this.#worker, way);
