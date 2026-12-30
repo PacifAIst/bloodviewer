@@ -3,7 +3,7 @@
 
 # BloodViewer: build plan
 
-**Status, 30 December 2026: step 0 is done. A connector written in Blood moves the mouse of a real Windows when a page in Edge asks for it. It is 443 KB. Step 1 is done as well: the encryption has its own labels, a typed code, and a second implementation that gets the same bytes. Everything else is still a plan.**
+**Status, 30 December 2026: step 0 is done. A connector written in Blood moves the mouse of a real Windows when a page in Edge asks for it. It is 443 KB. Step 1 is done as well: the encryption has its own labels, a typed code, and a second implementation that gets the same bytes. Step 2 is built: a phone sees the screen of a computer, over the internet and without installing anything. Everything else is still a plan.**
 
 Remote help for people who have never done it before. Open a link, press "Share my screen", and the person you trust can see it. If they need to click for you, one tiny program written in [Blood](https://github.com/anomalyco/blood) lets them. Everything is encrypted from device to device with post-quantum keys.
 
@@ -25,7 +25,7 @@ flowchart LR
 | Piece | What it is | Origin |
 |---|---|---|
 | Page | One web page for both people | Tailzap, with the screen in place of the camera |
-| Room | Introduces the two browsers and can't read what they say | Tailzap's Cloudflare Worker |
+| Room | Introduces the two browsers and can't read what they say | Tailzap's Cloudflare Worker, rewritten as one small file |
 | Connector | Receives clicks and keys from the page | New, in Blood |
 
 **Not in version 1:** accounts, unattended access, an Android app, file transfer, extra tools for companies.
@@ -46,16 +46,18 @@ https://bloodviewer.pages.dev/#AbC…        47 characters after the #
 **The helper**
 
 1. Opens BloodViewer and presses "Help someone".
-2. Sends the link by message or email, or shows the QR code.
+2. Sends the link by message or email.
+
+No QR code: whoever opens the link shares a screen, so it is always a computer, and a computer can't scan one.
 
 **The person who needs help**
 
 1. Opens the link and answers the scam question (section 5).
-2. Presses "Share my screen" and picks the whole screen. **The helper sees it now. Nothing was installed.**
-3. Types the six digits that the helper reads out.
+2. Presses "Share my screen" and picks the whole screen.
+3. Types the six digits that the helper reads out. **Now the helper sees the screen. Nothing was installed.**
 4. Only if the helper has to click: presses "Allow control", gets the connector and says yes.
 
-"Stop" is on screen the whole time.
+"Stop" is on screen the whole time. **Voice** is a "Talk" button that is off until somebody presses it. The helper is heard from the start, to read the digits aloud, and the person only after the right code. There is no webcam: people need to see the screen, and a scammer could use one against them.
 
 | System | Can help | Can share the screen | Can be controlled |
 |---|---|---|---|
@@ -69,10 +71,10 @@ https://bloodviewer.pages.dev/#AbC…        47 characters after the #
 | Part | Lines | What happens to it |
 |---|---|---|
 | `tz-crypto`: keys, rotation, frames | 1,245 | Kept. Only its labels change, from `tailzap v1` to `bloodviewer v1` |
-| `tz-cipher`: the worker that holds the keys | 599 | Kept |
-| `tz-wire`: messages | 1,159 | Kept without the parts about faces and voices, plus control messages |
-| `tz-signal`: the room | 303 | Kept without the YouTube pictures |
-| `tz-web`: the page | 8,834 | Link, QR, settings, languages and connection kept. Look and flow are new |
+| `tz-cipher`: the worker that holds the keys | 599 | Kept, plus the link and the typed code |
+| `tz-wire`: messages | 1,159 | Only what the key worker needs, now a part of it |
+| `tz-signal`: the room | 303 | Same rules and same tests, but 170 lines of JavaScript that need no building |
+| `tz-web`: the page | 8,834 | The connection and its repairs, written again in plain JavaScript without any library. Look and flow are new |
 | Test vectors, network tests, old-browser tests | | Kept, with new recorded values for the new labels |
 | `tz-face`, `tz-fx`, `tz-voice` | 7,495 | **Dropped**, together with 1.7 MB of face models |
 
@@ -237,7 +239,7 @@ Limits that the build checks. If one is broken, the build fails.
 
 | | Limit | Measured in step 0 |
 |---|---|---|
-| Page, first load, compressed | 500 KB | |
+| Page, first load, compressed | 500 KB | **243 KB** in step 2, of which 151 KB are the encryption and 71 KB the fonts |
 | Connector for Windows | 1 MB | **443 KB**, 224 KB as a zip |
 | Connector, memory | 15 MB | 13.4 MB, of which 3.4 MB are its own |
 | Connector, processor when nobody moves the mouse | about 0% | |
@@ -262,11 +264,12 @@ The connector of step 0 can only move the pointer. Buttons, keys, several screen
 ## 11. Repository and hosting
 
 ```
-crates/       the page and the encryption, from Tailzap (Rust)
+crates/       the encryption and the worker that holds the keys, from Tailzap (Rust)
 connector/    the connector (Blood)
 business/     the company edition (BSL 1.1), later
 signal/       the Cloudflare room
-web/          HTML, styles, fonts, icons, connect.sh
+web/          the page: HTML, styles, fonts, and a little plain JavaScript
+xtask/        puts the page together and weighs it
 design/       result of UI UX Pro Max, and our colours
 vectors/      test values, and the second implementation in Python
 tests/        whole sessions in real browsers, and attacks on the connector
@@ -274,7 +277,7 @@ docs/         PROTOCOL.md, THREATS.md
 ```
 
 - **Page:** `bloodviewer.pages.dev` on Cloudflare's free plan, deployed from GitHub, if the name is still free. `bloodviewer.com` later.
-- **Room:** a Worker of its own, because Pages can't hold it. Its address is a setting of the build.
+- **Room:** a Worker of its own, `bloodviewer-room`, because Pages can't hold it. Only the page can reach it, and visitors only ever talk to one address.
 - **When the domain changes,** the connector has to know the new address. So `bloodviewer.com` goes into its list as soon as we own it, and never before: whoever owns that name could use the mouse.
 - Strict Content Security Policy as in Tailzap, plus exactly one exception for the connector's address on the same PC.
 - No statistics, no cookies, no logs of who helped whom.
@@ -333,6 +336,14 @@ Steps 2 and 3 are useful without the connector, so they can go online first.
 - 43 tests, a recorded session that a second program in Python recomputes, and a tool that breaks the code in 361 small ways, one at a time. Our tests have to notice each one that can matter.
 - That tool found holes in the tests, not in the encryption. They are closed.
 - The person's page never shows the code, only asks for it. Otherwise people would copy it instead of listening.
+
+**What step 2 has shown**
+
+- Between two browser windows on one computer without a graphics card: 2560 × 1440 at about 45 pictures a second, and a good second from the click to the picture.
+- Two homes behind their own routers find each other directly. With strict routers it needs TURN, and the page says so.
+- The picture comes back 4 seconds after a cable is plugged in again, and 7 seconds after a phone leaves the Wi-Fi.
+- The screen isn't even handed to the connection before the right code. If the page did it by mistake, the key worker refuses it, and a test makes that mistake on purpose.
+- On a phone, the screen of a computer is small. Zooming works with two fingers. Something better belongs to step 6.
 
 **What step 0 has left for step 4**
 

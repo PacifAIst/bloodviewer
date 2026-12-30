@@ -60,7 +60,24 @@ server can't repeat a letter.
 As soon as a side has read one letter with the second key, it refuses all letters with the first one. From
 then on the link is worth nothing: only the two browsers in the session can write letters.
 
-What is inside of the letters comes with step 2.
+A letter says one of these. Parts are written as `[length 4][bytes]`.
+
+| First byte | Parts | Meaning |
+|---|---|---|
+| 1 | number 4, SDP, key message | Connection details. The key message is OFFER or ANSWER, and empty after the first round |
+| 2 | ICE candidate as JSON | One more address |
+| 3 | key message | PROOF or DONE of the first round |
+| 4 | | The person's side has lost the connection and asks for new details |
+| 5 | | The helper's first letter with the second key |
+
+The helper's side always makes the offer. `number` counts its offers, and an answer carries the number of its offer.
+A new offer in the middle of a session changes the way, not the keys.
+
+### The channel
+
+After the first round, short messages go through one WebRTC data channel, `bloodviewer`, with the number 0. The first
+byte is 0 for a key message (stream `round`) and 1 for a message in the stream `data`. The only one so far is the single
+byte 1, from the person: the code was right.
 
 ## 4. Key rounds
 

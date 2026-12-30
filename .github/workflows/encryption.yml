@@ -4,9 +4,9 @@ name: encryption
 
 on:
   push:
-    paths: ["crates/**", "vectors/**", "tests/speed/**", "Cargo.*", "rust*", ".github/workflows/encryption.yml"]
+    paths: ["crates/**", "vectors/**", "tests/speed/**", "xtask/**", "Cargo.*", "rust*", ".github/workflows/encryption.yml"]
   pull_request:
-    paths: ["crates/**", "vectors/**", "tests/speed/**", "Cargo.*", "rust*", ".github/workflows/encryption.yml"]
+    paths: ["crates/**", "vectors/**", "tests/speed/**", "xtask/**", "Cargo.*", "rust*", ".github/workflows/encryption.yml"]
   schedule:
     # New faults in libraries become known without any change of ours.
     - cron: "17 5 * * 1"
@@ -52,7 +52,7 @@ jobs:
       - uses: actions/checkout@v5
       - run: rustup toolchain install
       - run: cargo install cargo-mutants --locked --version 27.1.0
-      - run: cargo mutants --package bv-crypto --jobs 4 --timeout 60
+      - run: cargo mutants --package bv-crypto --package bv-cipher --jobs 4 --timeout 60
 
   known-faults:
     runs-on: ubuntu-latest

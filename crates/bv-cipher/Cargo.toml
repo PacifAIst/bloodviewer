@@ -1,0 +1,45 @@
+# Copyright (C) 2026 Manuel Herrador Muñoz
+# SPDX-License-Identifier: AGPL-3.0-only
+
+[package]
+name = "bv-cipher"
+description = "The part of BloodViewer that holds the keys, in a browser worker of its own"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+bv-crypto = { path = "../bv-crypto" }
+zeroize = "1.9"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+# The random numbers of the browser.
+getrandom = { version = "0.4", features = ["wasm_js"] }
+js-sys = "0.3"
+wasm-bindgen = "=0.2.130"
+web-sys = { version = "0.3", features = [
+    "DedicatedWorkerGlobalScope",
+    "MessageEvent",
+    "Performance",
+    "ReadableStream",
+    "RtcEncodedAudioFrame",
+    "RtcEncodedVideoFrame",
+    "RtcEncodedVideoFrameType",
+    "RtcRtpScriptTransformer",
+    "RtcTransformEvent",
+    "TransformStream",
+    "TransformStreamDefaultController",
+    "WritableStream",
+] }
+
+[dev-dependencies]
+proptest = "1.12"
+
+[lints]
+workspace = true

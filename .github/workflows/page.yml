@@ -1,0 +1,92 @@
+# Copyright (C) 2026 Manuel Herrador Muñoz
+# SPDX-License-Identifier: AGPL-3.0-only
+name: page
+
+on:
+  push:
+    branches-ignore: [ready]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup toolchain install
+      - run: rustup target add wasm32-unknown-unknown
+      - run: cargo clippy --locked --target wasm32-unknown-unknown -p bv-cipher -- -D warnings
+      - run: npm install --global binaryen@134.0.0
+      - run: cargo xtask
+      - uses: actions/upload-artifact@v4
+        with:
+          name: page
+          path: dist
+          include-hidden-files: true
+
+  # Browsers differ in ways that only show in a whole session.
+  sessions:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { browser: chrome, os: ubuntu-latest }
+          # The oldest one that can do it.
+          - { browser: chrome-141, os: ubuntu-latest }
+          - { browser: firefox, os: ubuntu-latest }
+          - { browser: edge, os: windows-2025 }
+    name: ${{ matrix.browser }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+        working-directory: tests
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with: { name: page, path: dist }
+      - run: npm ci
+      - if: matrix.browser == 'chrome'
+        run: |
+          sudo apt-get update && sudo apt-get install --yes coturn
+          # Root, because the network tests build routers and cables.
+          sudo --preserve-env=PATH npm test
+      - if: matrix.browser == 'chrome-141'
+        run: |
+          npx --yes @puppeteer/browsers install chrome@141 --path "$RUNNER_TEMP"
+          CHROMIUM=$(ls "$RUNNER_TEMP"/chrome/*/chrome-linux64/chrome) npm run sessions
+      - if: matrix.browser == 'firefox'
+        run: |
+          npx playwright-core install --with-deps firefox
+          FIREFOX=1 npm run sessions
+      - if: matrix.browser == 'edge'
+        run: CHANNEL=msedge npm run sessions
+
+  # What has passed goes into the branch "ready", which holds nothing but the finished page. Cloudflare takes it from
+  # there, so no password of Cloudflare is needed here.
+  ready:
+    needs: sessions
+    if: github.repository == 'PacifAIst/bloodviewer' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    concurrency: ready
+    steps:
+      - uses: actions/download-artifact@v5
+        with: { name: page, path: page }
+      - working-directory: page
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init --quiet --initial-branch ready
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add --all
+          git commit --quiet --message "Page of $GITHUB_SHA"
+          git push --force "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY" ready

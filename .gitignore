@@ -4,3 +4,4 @@ node_modules/
 *.exe
 target/
 mutants.out*/
+dist/

@@ -1,0 +1,158 @@
+<!doctype html>
+<!-- Copyright (C) 2026 Manuel Herrador Muñoz
+     SPDX-License-Identifier: AGPL-3.0-only -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0a0a0b">
+<title>BloodViewer – remote help with one link</title>
+<meta name="description" content="Help someone with their computer. One link, nothing to install to see their screen, encrypted from device to device.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/ibm-plex-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body data-stage="start">
+<svg hidden>
+  <symbol id="drop" viewBox="0 0 24 24"><path d="M12 2.2c3.6 4.5 6.6 8.2 6.6 12A6.6 6.6 0 0 1 12 20.9a6.6 6.6 0 0 1-6.6-6.7c0-3.8 3-7.5 6.6-12Z"/></symbol>
+  <symbol id="warn" viewBox="0 0 24 24"><path d="M12 3.5 22 20.5H2L12 3.5ZM12 10v5M12 17.4v.4"/></symbol>
+  <symbol id="gear" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+</svg>
+
+<header>
+  <a class="name" href="/"><svg class="drop" aria-hidden="true"><use href="#drop"/></svg>BloodViewer <small>remote help</small></a>
+  <button class="quiet" data-do="settings"><svg aria-hidden="true"><use href="#gear"/></svg>Connection</button>
+</header>
+
+<noscript><p class="box">BloodViewer needs JavaScript.</p></noscript>
+
+<main>
+  <section data-for="home">
+    <h1>Help someone with their computer</h1>
+    <p>Make a link and send it to them. They open it and show you their screen. Nobody has to install anything.</p>
+    <button class="main" data-do="invite">Help someone</button>
+    <p class="small">Do you need help yourself? Ask someone you trust to open this page and send you a link.</p>
+  </section>
+
+  <section data-for="link">
+    <h1>Send this link to them</h1>
+    <label for="link">Send it only to the person you help. They open it on their computer.</label>
+    <input id="link" readonly spellcheck="false">
+    <div class="row">
+      <button class="main" data-do="copy" id="copy">Copy the link</button>
+      <button data-do="share" id="share" hidden>Send</button>
+    </div>
+    <p class="status" id="link-status" role="status"></p>
+    <button data-do="stop">Cancel</button>
+  </section>
+
+  <section data-for="asked">
+    <h1>Show your screen to someone you trust</h1>
+    <div class="box">
+      <svg aria-hidden="true"><use href="#warn"/></svg>
+      <div><h2>Did someone phone you about this?</h2>
+      <p>Or did a warning on your screen send you here? Then close this page. Banks, Microsoft and the police never ask to see your screen.</p></div>
+    </div>
+    <p>Whoever sent you the link will see everything on your screen. Close your bank and your email first. When your browser asks, choose the <b>entire screen</b>.</p>
+    <button class="main" data-do="screen">Share my screen</button>
+    <p class="status" id="asked-status" role="status"></p>
+    <button data-do="home">No, thank you</button>
+  </section>
+
+  <section data-for="phone">
+    <h1>Open this link on the computer</h1>
+    <p>Phones and tablets can’t share their screen from a web page. Open the same link on the computer that needs help.</p>
+    <button data-do="home">Start page</button>
+  </section>
+
+  <section data-for="waiting">
+    <h1>Waiting for your helper</h1>
+    <p>They can’t see anything yet. Keep this page open.</p>
+    <p class="status" id="waiting-status" role="status"></p>
+    <button data-do="stop">Stop</button>
+  </section>
+
+  <section data-for="code">
+    <h1>Read these digits to them</h1>
+    <p id="code" class="digits"></p>
+    <p>Say them on the phone or with “Talk”. They type them on their page, and then you see their screen. That proves that nobody sits in between.</p>
+    <div class="row">
+      <button data-do="talk" class="talk">Talk</button>
+      <button data-do="stop">Cancel</button>
+    </div>
+  </section>
+
+  <section data-for="type">
+    <h1>Type the six digits</h1>
+    <label for="typed">Your helper reads them to you. They can’t see your screen before you have typed them.</label>
+    <form id="typing">
+      <input id="typed" class="digits" inputmode="numeric" autocomplete="off" maxlength="12" aria-describedby="type-status">
+      <button class="main">Done</button>
+    </form>
+    <p class="status" id="type-status" role="status"></p>
+    <button data-do="stop">Stop</button>
+  </section>
+
+  <section data-for="sharing">
+    <h1>Your helper sees your screen</h1>
+    <p>They can only look. They can’t click or type.</p>
+    <button class="main stop" data-do="stop">Stop sharing</button>
+    <p class="status" role="status"><span id="sharing-status"></span></p>
+    <button data-do="talk" class="talk">Talk</button>
+  </section>
+
+  <section data-for="watch" id="watch">
+    <video id="screen" autoplay playsinline muted></video>
+    <p class="status" id="watch-status" role="status"></p>
+    <div class="bar">
+      <span id="route"></span>
+      <button data-do="talk" class="talk">Talk</button>
+      <button data-do="full" id="full">Full screen</button>
+      <button class="main stop" data-do="stop">Stop</button>
+    </div>
+  </section>
+
+  <section data-for="over">
+    <h1 id="over-title"></h1>
+    <p id="over-text"></p>
+    <button class="main" data-do="home">Start page</button>
+  </section>
+
+  <section data-for="old">
+    <h1>This browser is too old</h1>
+    <p>BloodViewer never works without its encryption, and this browser can’t do it. Please update it, or use a new Chrome, Edge, Firefox or Safari.</p>
+  </section>
+</main>
+
+<footer>
+  <a class="donate" href="https://whydonate.com/fundraising/support-100-free-open-source-github-repositories" target="_blank" rel="noopener">Donate</a>
+  <a href="https://github.com/PacifAIst/bloodviewer" target="_blank" rel="noopener">Source code</a>
+  <span>Test version. Not reviewed by anyone outside the project.</span>
+</footer>
+
+<audio id="sound" autoplay></audio>
+
+<dialog id="settings" aria-labelledby="settings-title">
+  <form method="dialog" id="settings-form">
+    <h2 id="settings-title">Connection</h2>
+    <p>Most people need nothing here. If two networks don’t let you connect, a TURN server passes everything on. It can’t read any of it. One of you is enough to have one, for example a free account at <a href="https://www.expressturn.com" target="_blank" rel="noopener">ExpressTURN</a>.</p>
+    <label for="turn">TURN server</label>
+    <input id="turn" autocomplete="off" spellcheck="false" placeholder="turn:relay1.expressturn.com:3478">
+    <label for="turn-user">Username</label>
+    <input id="turn-user" autocomplete="off" spellcheck="false">
+    <label for="turn-pass">Password</label>
+    <input id="turn-pass" type="password" autocomplete="off">
+    <div class="row"><button type="button" data-do="test">Test the server</button><span id="test-result" role="status"></span></div>
+    <label class="tick"><input type="checkbox" id="relay">Hide my internet address: always use this server</label>
+    <label class="tick"><input type="checkbox" id="smooth">When I share: smooth movement instead of sharp text</label>
+    <p class="status" id="settings-problem" role="alert"></p>
+    <div class="row">
+      <button class="main">Save</button>
+      <button type="button" data-do="close">Cancel</button>
+    </div>
+  </form>
+</dialog>
+</body>
+</html>

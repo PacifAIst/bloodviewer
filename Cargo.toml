@@ -3,7 +3,7 @@
 
 [workspace]
 resolver = "3"
-members = ["crates/*"]
+members = ["crates/*", "xtask"]
 # Built for the browser only, see tests/speed.
 exclude = ["tests/speed"]
 

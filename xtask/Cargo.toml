@@ -1,0 +1,21 @@
+# Copyright (C) 2026 Manuel Herrador Muñoz
+# SPDX-License-Identifier: AGPL-3.0-only
+
+[package]
+name = "xtask"
+description = "Builds the page: cargo xtask"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+flate2 = "1.1"
+serde_json = "1"
+wasm-bindgen-cli-support = "=0.2.130"
+
+[lints]
+workspace = true
