@@ -73,7 +73,7 @@ No QR code: whoever opens the link shares a screen, so it is always a computer, 
 | `tz-crypto`: keys, rotation, frames | 1,245 | Kept. Only its labels change, from `tailzap v1` to `bloodviewer v1` |
 | `tz-cipher`: the worker that holds the keys | 599 | Kept, plus the link and the typed code |
 | `tz-wire`: messages | 1,159 | Only what the key worker needs, now a part of it |
-| `tz-signal`: the room | 303 | Same rules and same tests, but 170 lines of JavaScript that need no building |
+| `tz-signal`: the room | 303 | Same rules and same tests, but 150 lines of JavaScript that need no building |
 | `tz-web`: the page | 8,834 | The connection and its repairs, written again in plain JavaScript without any library. Look and flow are new |
 | Test vectors, network tests, old-browser tests | | Kept, with new recorded values for the new labels |
 | `tz-face`, `tz-fx`, `tz-voice` | 7,495 | **Dropped**, together with 1.7 MB of face models |

@@ -51,6 +51,7 @@ export async function person(browser, url, { size = COMPUTER, before = spy } = {
     if (line.type() === "error" && !line.text().includes("GL Driver Message")) page.problems.push(line.text());
   });
   page.on("pageerror", (error) => page.problems.push(String(error)));
+  if (isFirefox) await page.addInitScript(drawnScreen);
   await page.addInitScript(before);
   await page.goto(String(url));
   return page;
@@ -58,7 +59,12 @@ export async function person(browser, url, { size = COMPUTER, before = spy } = {
 
 export const stage = (page) => page.evaluate(() => document.body.dataset.stage);
 export const until = (page, name, timeout = 20_000) =>
-  page.waitForFunction((name) => document.body.dataset.stage === name, name, { timeout });
+  page
+    .waitForFunction((name) => document.body.dataset.stage === name, name, { timeout })
+    .catch(async (error) => {
+      const words = await page.evaluate(() => document.querySelector("section:not([hidden])")?.innerText).catch(() => "");
+      throw new Error(`not "${name}" but: ${words}\n${page.problems.join("\n")}`, { cause: error });
+    });
 
 /** The helper makes a link, and the person opens it and shares the screen. */
 export async function ring(helper, open) {
@@ -86,6 +92,24 @@ export async function share(helper, open) {
   await flowing(helper);
   return met;
 }
+
+/** Firefox makes up cameras for tests, but no screens. So this one is drawn. */
+const drawnScreen = () => {
+  if (!navigator.mediaDevices) return;
+  navigator.mediaDevices.getDisplayMedia = async () => {
+    const canvas = Object.assign(document.createElement("canvas"), { width: 1280, height: 720 });
+    const pen = canvas.getContext("2d");
+    let step = 0;
+    setInterval(() => {
+      step += 1;
+      pen.fillStyle = "#234";
+      pen.fillRect(0, 0, 1280, 720);
+      pen.fillStyle = "#fff";
+      pen.fillRect((step * 8) % 1280, 200, 120, 300);
+    }, 33);
+    return canvas.captureStream(30);
+  };
+};
 
 /** Keeps hold of the browser objects that the page creates, so that a test can look at them. */
 export const spy = () => {
