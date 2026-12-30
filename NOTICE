@@ -1,0 +1,25 @@
+BloodViewer
+Copyright (C) 2026 Manuel Herrador Muñoz
+
+SPDX-License-Identifier: AGPL-3.0-only
+
+This program is free software: you can redistribute it and/or modify it under the terms of version 3 of the
+GNU Affero General Public License, as published by the Free Software Foundation. The whole licence is in the
+file LICENSE.
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the
+implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the licence for more details.
+
+THE NAME
+
+The licence covers the code, the drawings and the texts. Under its section 7(e), it gives no right to use the
+name "BloodViewer" or its logo as a name or a logo of your own. If you publish a changed version, give it another
+name. You may always say that it is based on BloodViewer.
+
+PARTS FROM ELSEWHERE
+
+crates/bv-crypto
+    From tailzap, https://github.com/PacifAIst/tailzap, by the same author
+
+vectors/mlkem1024-nist.json
+    Test values of the National Institute of Standards and Technology (USA), not subject to copyright there

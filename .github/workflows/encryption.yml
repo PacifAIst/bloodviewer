@@ -1,0 +1,64 @@
+# Copyright (C) 2026 Manuel Herrador Muñoz
+# SPDX-License-Identifier: AGPL-3.0-only
+name: encryption
+
+on:
+  push:
+    paths: ["crates/**", "vectors/**", "tests/speed/**", "Cargo.*", "rust*", ".github/workflows/encryption.yml"]
+  pull_request:
+    paths: ["crates/**", "vectors/**", "tests/speed/**", "Cargo.*", "rust*", ".github/workflows/encryption.yml"]
+  schedule:
+    # New faults in libraries become known without any change of ours.
+    - cron: "17 5 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup toolchain install
+      - run: cargo fmt --all --check
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - run: cargo test --locked --workspace
+      - name: The second implementation, in Python
+        run: |
+          pip install kyber-py==1.2.0 cryptography pynacl
+          python vectors/check.py
+
+  # As the browser runs it.
+  speed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: tests/speed
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup toolchain install
+      - run: cargo build --release --target wasm32-unknown-unknown
+        env:
+          RUSTFLAGS: --cfg getrandom_backend="custom"
+      - run: node measure.mjs target/wasm32-unknown-unknown/release/speed.wasm
+
+  # Breaks the code in every small way, one at a time. A test has to notice each of them.
+  sabotage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup toolchain install
+      - run: cargo install cargo-mutants --locked --version 27.1.0
+      - run: cargo mutants --package bv-crypto --jobs 4 --timeout 60
+
+  known-faults:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup toolchain install
+      - run: cargo install cargo-audit --locked
+      - run: cargo audit --deny warnings
