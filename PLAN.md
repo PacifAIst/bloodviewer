@@ -3,7 +3,7 @@
 
 # BloodViewer: build plan
 
-**Status, 30 December 2026: step 0 is done. A connector written in Blood moves the mouse of a real Windows when a page in Edge asks for it. It is 443 KB. Step 1 is done as well: the encryption has its own labels, a typed code, and a second implementation that gets the same bytes. Step 2 is built: a phone sees the screen of a computer, over the internet and without installing anything. Everything else is still a plan.**
+**Status, 30 December 2026: step 0 is done. A connector written in Blood moves the mouse of a real Windows when a page in Edge asks for it. It is 443 KB. Step 1 is done as well: the encryption has its own labels, a typed code, and a second implementation that gets the same bytes. Step 2 is online at [bloodviewer.pages.dev](https://bloodviewer.pages.dev): a phone sees the screen of a computer, without installing anything. Everything else is still a plan.**
 
 Remote help for people who have never done it before. Open a link, press "Share my screen", and the person you trust can see it. If they need to click for you, one tiny program written in [Blood](https://github.com/anomalyco/blood) lets them. Everything is encrypted from device to device with post-quantum keys.
 
@@ -316,7 +316,7 @@ Plus VAT. **Only helpers count.** The people who are helped are always free, and
 |---|---|---|
 | 0 | **Proof of Blood** | **Done, 30 December 2026.** GitHub Actions builds a connector on Windows that moves the pointer when a test page tells it to. Size and memory are known |
 | 1 | **Encryption** | **Done, 30 December 2026.** All tests of Tailzap pass with the new labels, and the Python program recomputes a recorded session |
-| 2 | **See only, in three languages** | Two computers on different networks share a screen, and a phone can watch. Works in the newest Chrome, Edge and Firefox, and in Chrome 141 |
+| 2 | **See only, in three languages** | **Done, 30 December 2026.** Two computers on different networks share a screen, and a phone can watch. Works in the newest Chrome, Edge and Firefox, and in Chrome 141 |
 | 3 | **Scam question, typed code, Stop** | Without the right code nothing is shown. A program in between is always noticed |
 | 4 | **Control on Windows** | A first version has been sent to the Store. The helper opens Notepad and writes "¡Olé, señor!" from a phone and from a Mac |
 | 5 | **Attack it** | See section 14 |
@@ -339,11 +339,17 @@ Steps 2 and 3 are useful without the connector, so they can go online first.
 
 **What step 2 has shown**
 
+- On the real address: 2.1 seconds from the helper's first click to a moving picture, with a robot that clicks at once. A test repeats that after every release.
 - Between two browser windows on one computer without a graphics card: 2560 × 1440 at about 45 pictures a second, and a good second from the click to the picture.
 - Two homes behind their own routers find each other directly. With strict routers it needs TURN, and the page says so.
 - The picture comes back 4 seconds after a cable is plugged in again, and 7 seconds after a phone leaves the Wi-Fi.
 - The screen isn't even handed to the connection before the right code. If the page did it by mistake, the key worker refuses it, and a test makes that mistake on purpose.
 - On a phone, the screen of a computer is small. Zooming works with two fingers. Something better belongs to step 6.
+
+**What step 2 has left**
+
+- Real people with a real phone, an iPhone, a Mac and Safari. So far only robots in Chrome, Edge and Firefox have used it.
+- A window that keeps "Stop" on top of everything (step 3).
 
 **What step 0 has left for step 4**
 
