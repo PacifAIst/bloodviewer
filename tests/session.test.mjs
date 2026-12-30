@@ -43,7 +43,7 @@ test("a phone sees the screen of a computer, and nobody in between can read anyt
   const { person: other, link, code } = await meet(helper, open);
   assert.match(code, /^\d{3} \d{3}$/);
   // The person's page must never know the code, or people would copy it.
-  const text = await other.evaluate(() => document.documentElement.outerHTML);
+  const text = await other.evaluate(() => document.documentElement.outerHTML + document.documentElement.textContent);
   assert.ok(!text.includes(code) && !text.includes(code.replace(" ", "")));
   await other.waitForTimeout(1_500);
   assert.equal((await traffic(other)).sent, 0, "nothing leaves before the code");
@@ -93,8 +93,8 @@ test("wrong digits", async () => {
   await other.waitForFunction(() => /six digits/.test(document.querySelector("#type-status").textContent));
   for (let tries = 0; tries < 2; tries++) {
     await other.fill("#typed", wrong(code));
-    await other.waitForFunction(() => document.querySelector("#typed").value === "");
-    assert.match(await other.textContent("#type-status"), /not the right digits/);
+    await other.waitForFunction((left) => document.querySelector("#type-status").textContent.endsWith(`Tries left: ${left}`), 2 - tries);
+    assert.equal((await other.textContent("#cells")).replace(/\s/g, ""), wrong(code).replace(" ", ""), "people can compare them");
     assert.equal(await stage(helper), "code");
   }
   await other.fill("#typed", wrong(code));
@@ -121,9 +121,9 @@ test("both can talk, and the helper already before the code", { skip: isFirefox 
   assert.equal((await traffic(helper)).sound, 0);
   await other.click("section:not([hidden]) .talk");
   assert.ok(await heard(helper));
-  assert.equal(await other.textContent("section:not([hidden]) .talk"), "Stop talking");
+  assert.equal(await other.innerText("section:not([hidden]) .talk"), "Stop talking");
   await other.click("section:not([hidden]) .talk");
-  assert.equal(await other.textContent("section:not([hidden]) .talk"), "Talk");
+  assert.equal(await other.innerText("section:not([hidden]) .talk"), "Talk");
 });
 
 test("everybody can stop, and nothing goes on", async () => {
@@ -342,6 +342,46 @@ test("everybody sees their own language, and can change it in the middle of a se
   assert.equal(await (await home({ locale: "fr-FR" })).textContent("section:not([hidden]) h1"), "Help someone with their computer");
 });
 
+test("a phone can look closer, and holds sideways", async () => {
+  const helper = await home({ size: PHONE });
+  await share(helper, open);
+  const width = () => helper.evaluate(() => document.querySelector("#screen").getBoundingClientRect().width);
+  assert.ok((await width()) <= PHONE.width);
+  await helper.click("#zoom-button");
+  assert.ok((await width()) > 2 * PHONE.width);
+  assert.ok(await helper.evaluate(() => document.querySelector("#view").scrollLeft > 0), "it starts in the middle");
+  await helper.click("#zoom-button");
+  assert.ok((await width()) <= PHONE.width);
+  await helper.setViewportSize({ width: PHONE.height, height: PHONE.width });
+  const { bar, view } = await helper.evaluate(() => {
+    const box = (name) => document.querySelector(name).getBoundingClientRect().toJSON();
+    return { bar: box("[data-for=watch] .bar"), view: box("#view") };
+  });
+  assert.ok(view.height === PHONE.width && bar.left >= view.right && bar.bottom <= PHONE.width, JSON.stringify({ bar, view }));
+});
+
+test("words can be read on their background", async () => {
+  const page = await home();
+  const colours = await page.evaluate(() => {
+    const style = getComputedStyle(document.documentElement);
+    return Object.fromEntries(["back", "card", "head", "text", "soft", "edge", "button", "press"].map((name) => [name, style.getPropertyValue(`--${name}`).trim()]));
+  });
+  const light = (hex) => {
+    const [r, g, b] = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const contrast = (one, two) => {
+    const [high, low] = [light(one), light(two)].sort((a, b) => b - a);
+    return (high + 0.05) / (low + 0.05);
+  };
+  for (const under of ["back", "card"]) {
+    for (const word of ["head", "text", "soft"]) assert.ok(contrast(colours[word], colours[under]) >= 4.5, `${word} on ${under}`);
+    assert.ok(contrast(colours.edge, colours[under]) >= 3, `edge on ${under}`);
+  }
+  for (const under of ["button", "press"]) assert.ok(contrast("#ffffff", colours[under]) >= 4.5, `white on ${under}`);
+  assert.ok(contrast(colours.back, colours.text) >= 4.5, "a pressed button");
+});
+
 test("nothing is cut off, from a small phone to a large screen, in any language", async () => {
   const page = await home();
   const names = await page.$$eval("section", (all) => all.map((section) => section.dataset.for));
@@ -353,7 +393,7 @@ test("nothing is cut off, from a small phone to a large screen, in any language"
         const wide = await page.evaluate((name) => {
           document.body.dataset.stage = name;
           for (const section of document.querySelectorAll("section")) section.hidden = section.dataset.for !== name;
-          document.querySelector("#code").textContent = "888 888";
+          document.querySelector("#code").innerHTML = document.querySelector("#cells").innerHTML = [..."888"].map((d) => `<span>${d}</span>`).join("").replace(/^(.*)$/, "$1<span class=gap> </span>$1");
           const small = [...document.querySelectorAll("button, select")].filter((button) => button.offsetParent && button.offsetHeight < 48);
           return [document.documentElement.scrollWidth - innerWidth, small.length];
         }, name);

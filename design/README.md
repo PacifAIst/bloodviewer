@@ -1,0 +1,50 @@
+<!-- Copyright (C) 2026 Manuel Herrador Muñoz
+     SPDX-License-Identifier: AGPL-3.0-only -->
+
+# Design
+
+`ui-ux-pro-max.md` is what [UI UX Pro Max](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) (MIT) generated for
+"remote access developer tool dark oled". This page says what we use of it and what we changed. If they differ, this
+page counts. The rules are in `web/style.css`.
+
+**Kept:** one narrow column and one large button per screen, at most three short facts, "Step 2 of 3" on every step,
+JetBrains Mono with IBM Plex Sans, visible focus, 8 px rhythm, movement of 150 to 300 ms, icons instead of emoji.
+
+**Changed**
+
+| What | Why |
+|---|---|
+| Red on black instead of its slate and green | The name, and the wish of the author |
+| Headings in IBM Plex Sans, not in JetBrains Mono | Large text in a programmer's font looks technical, and this is for people who aren't. JetBrains Mono stays for the name, the digits and the link |
+| No page about features before the start | People come here because somebody needs help now |
+
+## Colours
+
+| Name | Colour | For | On the background | On cards |
+|---|---|---|---|---|
+| `--back` | `#0A0A0B` | Background | | |
+| `--card` | `#161214` | Fields, boxes, quiet buttons | | |
+| `--head` | `#FF5C5C` | Headings, icons, digits | 6.5 : 1 | 6.1 : 1 |
+| `--text` | `#FF6B6B` | Text | 7.1 : 1 | 6.7 : 1 |
+| `--soft` | `#D95757` | Things of less weight | 5.1 : 1 | 4.8 : 1 |
+| `--edge` | `#B03A3A` | Borders of everything that can be pressed | 3.3 : 1 | 3.1 : 1 |
+| `--button` | `#C4121F` | The one main button, with white text | white on it 6.1 : 1 | |
+| `--hair` | `#3A1418` | Decoration only | | |
+
+A test computes these numbers from the style sheet: 4.5 for words, 3 for borders.
+
+## The line
+
+One drawing goes along the whole way: the phone of the helper, the computer of the person, and a red line between them.
+
+| | The line |
+|---|---|
+| Start page | Flows, to show the idea |
+| Waiting | Dotted |
+| The six digits | Dotted, with a lock in the middle |
+| Sharing | Flows from the computer to the phone, and the phone shows the same window |
+
+It says in a picture what is happening, so nobody has to read a status. It has 2 KB and moves only for people who
+haven't asked their device for less movement.
+
+The brand mark is a drop with a mouse pointer cut out of it.

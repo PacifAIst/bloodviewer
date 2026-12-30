@@ -20,6 +20,8 @@ const REROUTE_AGAIN_MS = 6_000;
 /** Two offers have to be this far apart. */
 const OFFER_MS = 1_500;
 
+const TRIES = 3;
+
 /** A short message to the helper: the code was right. */
 const TRUSTED = 1;
 
@@ -45,6 +47,8 @@ let microphone = null;
 let hasKey = false;
 let code = "";
 let trusted = false;
+/** How many wrong codes are left. Only for the words: the key worker does the counting that matters. */
+let left = 0;
 let connecting = null;
 let failed = false;
 let lost = null;
@@ -79,6 +83,7 @@ const stage = () => document.body.dataset.stage;
 function go(name) {
   if (stage() === name) return;
   document.body.dataset.stage = name;
+  drawEnds();
   for (const section of document.querySelectorAll("section")) section.hidden = section.dataset.for !== name;
   nameTab();
   const title = document.querySelector(`section[data-for="${name}"] h1`);
@@ -87,6 +92,15 @@ function go(name) {
     title.focus();
   }
   if (name === "type") $("typed").focus();
+}
+
+/** Under the drawing: who is who, as this side sees it. */
+function drawEnds() {
+  // At the end the link is gone already, but nobody has changed places.
+  if (stage() === "over") return;
+  const isPerson = link && !link.helper;
+  say("of-helper", isPerson ? "Your helper" : "You");
+  say("of-person", isPerson ? "You" : "The person you help");
 }
 
 function nameTab() {
@@ -114,6 +128,7 @@ function over(why) {
   if (here === "over") return;
   leave();
   const [title, words] = REASONS[why];
+  $("over-icon").setAttribute("href", ["stopped", "left", "elsewhere"].includes(why) ? "#check" : "#warn");
   say("over-title", title);
   say("over-text", words);
   go("over");
@@ -185,7 +200,11 @@ function hasLink({ helper, fragment, room: name }) {
   if (!helper) return go(navigator.mediaDevices?.getDisplayMedia ? "asked" : "phone");
   $("link").value = `${location.origin}/#${fragment}`;
   $("share").hidden = !navigator.share;
-  say("copy", "Copy the link");
+  showCopied(false);
+  // On a phone, sending comes first.
+  const sends = Boolean(navigator.share) && matchMedia("(pointer: coarse)").matches;
+  $("share").classList.toggle("main", sends);
+  $("copy").classList.toggle("main", !sends);
   say("link-status", "Waiting for them. Keep this page open.");
   go("link");
   enter();
@@ -283,10 +302,14 @@ function meet() {
   if (!hasKey || !call?.connected || trusted) return;
   keep(null);
   if (link.helper) {
-    $("code").textContent = code;
+    drawCells($("code"), code);
+    // Screen readers would say "forty-two thousand".
+    $("code").setAttribute("aria-label", code.replace(/\s/g, "").split("").join(" "));
     go("code");
   } else {
     $("typed").value = "";
+    left = TRIES;
+    drawTyped();
     say("type-status", "");
     go("type");
   }
@@ -334,17 +357,37 @@ async function fromKeys(what, news) {
 
 // ---- The code, and what comes after it --------------------------------------------------------------
 
-function type() {
-  const digits = $("typed").value;
-  if (digits.trim()) keys.typed(digits);
+/** `042 917`: a cell for each digit, and a gap in the middle. */
+function drawCells(place, digits) {
+  const cells = [...digits].map((digit) => {
+    const cell = document.createElement("span");
+    cell.textContent = digit;
+    if (digit === " ") cell.className = "gap";
+    return cell;
+  });
+  place.replaceChildren(...cells);
 }
+
+/** What was typed, as six digits at most. Wide digits and spaces are fine. */
+const typed = () => $("typed").value.normalize("NFKC").replace(/\D/g, "").slice(0, 6);
+
+function drawTyped() {
+  const digits = typed();
+  const all = digits.padEnd(6, "\u2007");
+  drawCells($("cells"), `${all.slice(0, 3)} ${all.slice(3)}`);
+  $("cells").querySelectorAll("span:not(.gap)")[Math.min(digits.length, 5)].classList.add("next");
+}
+
+const type = () => keys.typed(typed());
 
 async function checked(answer) {
   if (answer === "not six") return say("type-status", "It has to be six digits.");
   if (answer === "wrong") {
-    $("typed").value = "";
+    left -= 1;
+    // They stay, so that people can compare them. The next digit replaces them.
     $("typed").focus();
-    return say("type-status", "Those are not the right digits. Ask your helper to read them once more.");
+    $("typed").select();
+    return say("type-status", "Those are not the right digits. Ask your helper to read them once more. Tries left: {0}", left);
   }
   trusted = true;
   keys.say(new Uint8Array([TRUSTED]));
@@ -359,6 +402,7 @@ function watch() {
   say("watch-status", "Here comes their screen…");
   $("screen").onloadeddata = () => say("watch-status", "");
   play($("screen"));
+  zoom(false);
   $("full").hidden = !(document.fullscreenEnabled || $("screen").webkitEnterFullscreen);
   go("watch");
   stayAwake();
@@ -468,7 +512,7 @@ async function talk() {
       if (!call) return track.stop();
       microphone = track;
     } catch {
-      for (const button of document.querySelectorAll(".talk")) put(button, "No microphone");
+      for (const word of document.querySelectorAll(".talk span")) put(word, "No microphone");
       return;
     }
   }
@@ -478,9 +522,24 @@ async function talk() {
 
 function showTalk() {
   for (const button of document.querySelectorAll(".talk")) {
-    put(button, microphone ? "Stop talking" : "Talk");
+    put(button.querySelector("span"), microphone ? "Stop talking" : "Talk");
     button.setAttribute("aria-pressed", String(Boolean(microphone)));
   }
+}
+
+/** The screen of a computer is small on a phone. Closer, one finger moves it around. */
+function zoom(near = !$("view").classList.contains("near")) {
+  const [view, video] = [$("view"), $("screen")];
+  view.classList.toggle("near", near);
+  say("zoom-word", near ? "Whole screen" : "Zoom in");
+  $("zoom-button").setAttribute("aria-pressed", String(near));
+  if (!near) return;
+  // As high as the page, or as large as it really is, whichever is larger. But never lost in it.
+  const { clientWidth: wide, clientHeight: high } = view;
+  const real = video.videoWidth / devicePixelRatio;
+  const filled = (high * video.videoWidth) / (video.videoHeight || 1);
+  view.style.setProperty("--wide", `${Math.round(Math.max(wide * 1.5, filled, Math.min(real, wide * 3)))}px`);
+  view.scrollTo((view.scrollWidth - wide) / 2, (view.scrollHeight - high) / 2);
 }
 
 function full() {
@@ -489,11 +548,16 @@ function full() {
   else $("screen").webkitEnterFullscreen?.();
 }
 
+function showCopied(done) {
+  say("copy-word", done ? "Copied" : "Copy the link");
+  $("copy-icon").setAttribute("href", done ? "#check" : "#sheets");
+}
+
 async function copy() {
   $("link").select();
   try {
     await navigator.clipboard.writeText($("link").value);
-    say("copy", "Copied");
+    showCopied(true);
   } catch {
     say("link-status", "Copy the link from the field above.");
   }
@@ -505,6 +569,7 @@ const ACTIONS = {
   share: () => navigator.share({ title: "BloodViewer", text: t("Open this link on your computer, so that I can help you:"), url: $("link").value }).catch(() => {}),
   screen: pickScreen,
   talk,
+  zoom: () => zoom(),
   full,
   stop: () => tell(() => over("stopped")),
   home: () => tell(() => (leave(), go("home"))),
@@ -533,7 +598,8 @@ $("typing").addEventListener("submit", (event) => {
   tell(type);
 });
 $("typed").addEventListener("input", () => {
-  if ($("typed").value.replace(/\D/g, "").length === 6) tell(type);
+  drawTyped();
+  if (typed().length === 6) tell(type);
 });
 $("settings-form").addEventListener("submit", (event) => {
   event.preventDefault();

@@ -4,7 +4,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#0a0a0b">
 <title>BloodViewer – remote help with one link</title>
@@ -16,46 +16,90 @@
 </head>
 <body data-stage="start">
 <svg hidden>
-  <symbol id="drop" viewBox="0 0 24 24"><path d="M12 2.2c3.6 4.5 6.6 8.2 6.6 12A6.6 6.6 0 0 1 12 20.9a6.6 6.6 0 0 1-6.6-6.7c0-3.8 3-7.5 6.6-12Z"/></symbol>
-  <symbol id="warn" viewBox="0 0 24 24"><path d="M12 3.5 22 20.5H2L12 3.5ZM12 10v5M12 17.4v.4"/></symbol>
+  <symbol id="drop" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M12 1.5c3.9 4.7 7.2 8.6 7.2 12.7a7.2 7.2 0 0 1-14.4 0C4.8 10.1 8.1 6.2 12 1.5ZM9.3 9.6v8.3l2.2-2 1.5 3.2 1.7-.8-1.5-3.1h3Z"/></symbol>
+  <symbol id="warn" viewBox="0 0 24 24"><path d="M12 3.5 22 20.5H2ZM12 10v4.5M12 17.5v.1"/></symbol>
   <symbol id="gear" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+  <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18"/></symbol>
+  <symbol id="right" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="sheets" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="M4.5 12.5l5 5 10-11"/></symbol>
+  <symbol id="send" viewBox="0 0 24 24"><path d="M21 3 10 14M21 3l-7 18-4-7-7-4Z"/></symbol>
+  <symbol id="desktop" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></symbol>
+  <symbol id="mic" viewBox="0 0 24 24"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11.5a7 7 0 0 0 14 0M12 18.5v3"/></symbol>
+  <symbol id="bigger" viewBox="0 0 24 24"><path d="M9 3H3v6M21 15v6h-6M15 3h6v6M9 21H3v-6"/></symbol>
+  <symbol id="zoom" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="m21 21-5.5-5.5M10.5 7.5v6M7.5 10.5h6"/></symbol>
+  <symbol id="halt" viewBox="0 0 24 24"><rect x="5.5" y="5.5" width="13" height="13" rx="2" fill="currentColor"/></symbol>
+  <symbol id="lock" viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10.5" rx="2"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/></symbol>
+  <symbol id="heart" viewBox="0 0 24 24"><path d="M12 20.5 4.2 12.8a5 5 0 0 1 7.1-7.1l.7.7.7-.7a5 5 0 0 1 7.1 7.1Z"/></symbol>
+  <symbol id="code-icon" viewBox="0 0 24 24"><path d="m8 7-5 5 5 5M16 7l5 5-5 5"/></symbol>
 </svg>
 
 <header>
-  <a class="name" href="/"><svg class="drop" aria-hidden="true"><use href="#drop"/></svg><span>BloodViewer</span> <small>remote help</small></a>
+  <a class="name" href="/"><svg aria-hidden="true"><use href="#drop"/></svg><b>BloodViewer</b> <small>remote help</small></a>
   <div class="tools">
-    <select id="language" aria-label="Language · Idioma · 语言">
+    <span class="pick"><svg aria-hidden="true"><use href="#globe"/></svg><select id="language" aria-label="Language · Idioma · 语言">
       <option value="en" lang="en">English</option>
       <option value="es" lang="es">Español</option>
       <option value="zh" lang="zh-Hans">中文</option>
-    </select>
-    <button class="quiet" data-do="settings"><svg aria-hidden="true"><use href="#gear"/></svg>Connection</button>
+    </select></span>
+    <button class="quiet" data-do="settings"><svg aria-hidden="true"><use href="#gear"/></svg><span>Connection</span></button>
   </div>
 </header>
 
 <noscript><p class="box">BloodViewer needs JavaScript. · BloodViewer necesita JavaScript. · BloodViewer 需要 JavaScript。</p></noscript>
 
 <main>
+  <!-- One drawing for the whole way: the helper's phone, the person's computer, and the line between them. -->
+  <svg class="art" viewBox="0 0 480 270" aria-hidden="true">
+    <defs><radialGradient id="glow"><stop offset="0" stop-color="#7a0c14" stop-opacity=".55"/><stop offset="1" stop-color="#7a0c14" stop-opacity="0"/></radialGradient></defs>
+    <ellipse cx="240" cy="130" rx="240" ry="130" fill="url(#glow)" stroke="none"/>
+    <g class="phone">
+      <rect class="body" x="34" y="50" width="88" height="168" rx="16"/>
+      <path d="M68 62h20"/>
+      <g class="mini"><rect class="fill" x="43" y="104" width="70" height="47" rx="3"/><path d="M50 114h28M50 122h40M50 130h20"/><path class="arrow" d="m90 126v15l4-4 6 .5Z"/></g>
+    </g>
+    <g class="computer">
+      <rect class="body" x="262" y="36" width="190" height="130" rx="12"/>
+      <path d="M357 166v26M322 193h70"/>
+      <rect class="fill" x="278" y="54" width="120" height="76" rx="5"/><path d="M290 70h46M290 84h78M290 98h32"/>
+      <path class="arrow" d="m388 100v34l8-8 14 1Z"/>
+    </g>
+    <path class="line" d="M122 150C196 150 188 100 262 100"/>
+    <g class="flow"><path d="M0-9c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11Z"/></g>
+    <g class="flow late"><path d="M0-9c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11Z"/></g>
+    <g class="badge" transform="translate(192 125)"><circle r="23"/><path d="M-9-1h18v12H-9ZM-5-1v-4a5 5 0 0 1 10 0v4"/></g>
+    <text x="78" y="248" id="of-helper">You</text>
+    <text x="357" y="248" id="of-person">The person you help</text>
+  </svg>
+
+  <div class="panel">
   <section data-for="home">
     <h1>Help someone with their computer</h1>
-    <p>Make a link and send it to them. They open it and show you their screen. Nobody has to install anything.</p>
-    <button class="main" data-do="invite">Help someone</button>
-    <p class="small">Do you need help yourself? Ask someone you trust to open this page and send you a link.</p>
+    <p class="lead">Make a link and send it to them. They open it and show you their screen.</p>
+    <button class="main" data-do="invite"><span>Help someone</span><svg aria-hidden="true"><use href="#right"/></svg></button>
+    <ul class="facts">
+      <li><svg aria-hidden="true"><use href="#check"/></svg><span>Nothing to install to see the screen</span></li>
+      <li><svg aria-hidden="true"><use href="#lock"/></svg><span>Encrypted from device to device</span></li>
+      <li><svg aria-hidden="true"><use href="#halt"/></svg><span>They can stop at any moment</span></li>
+    </ul>
+    <div class="aside"><h2>Do you need help yourself?</h2><p>Ask someone you trust to open this page and send you a link.</p></div>
   </section>
 
   <section data-for="link">
+    <p class="step" data-at="1"><i></i><i></i><i></i><span>Step 1 of 3</span></p>
     <h1>Send this link to them</h1>
     <label for="link">Send it only to the person you help. They open it on their computer.</label>
-    <input id="link" readonly spellcheck="false">
+    <input id="link" class="mono" readonly spellcheck="false">
     <div class="row">
-      <button class="main" data-do="copy" id="copy">Copy the link</button>
-      <button data-do="share" id="share" hidden>Send</button>
+      <button class="main" data-do="copy" id="copy"><svg aria-hidden="true"><use href="#sheets" id="copy-icon"/></svg><span id="copy-word">Copy the link</span></button>
+      <button data-do="share" id="share" hidden><svg aria-hidden="true"><use href="#send"/></svg><span>Send</span></button>
     </div>
-    <p class="status" id="link-status" role="status"></p>
-    <button data-do="stop">Cancel</button>
+    <p class="status busy" id="link-status" role="status"></p>
+    <button class="quiet" data-do="stop"><span>Cancel</span></button>
   </section>
 
   <section data-for="asked">
+    <p class="step" data-at="1"><i></i><i></i><i></i><span>Step 1 of 3</span></p>
     <h1>Show your screen to someone you trust</h1>
     <div class="box">
       <svg aria-hidden="true"><use href="#warn"/></svg>
@@ -63,81 +107,93 @@
       <p>Or did a warning on your screen send you here? Then close this page. Banks, Microsoft and the police never ask to see your screen.</p></div>
     </div>
     <p>Whoever sent you the link will see everything on your screen. Close your bank and your email first.</p>
-    <p><b>When your browser asks, choose the entire screen.</b></p>
-    <button class="main" data-do="screen">Share my screen</button>
+    <ol class="ways">
+      <li><span>Press the red button.</span></li>
+      <li><span>Choose the entire screen, and click on its picture.</span></li>
+      <li><span>Press “Share”.</span></li>
+    </ol>
+    <button class="main" data-do="screen"><svg aria-hidden="true"><use href="#desktop"/></svg><span>Share my screen</span></button>
     <p class="status" id="asked-status" role="status"></p>
-    <button data-do="home">No, thank you</button>
+    <button class="quiet" data-do="home"><span>No, thank you</span></button>
   </section>
 
   <section data-for="phone">
     <h1>Open this link on the computer</h1>
-    <p>Phones and tablets can’t share their screen from a web page. Open the same link on the computer that needs help.</p>
-    <button data-do="home">Start page</button>
+    <p class="lead">Phones and tablets can’t share their screen from a web page. Open the same link on the computer that needs help.</p>
+    <button data-do="home"><span>Start page</span></button>
   </section>
 
   <section data-for="waiting">
+    <p class="step" data-at="2"><i></i><i></i><i></i><span>Step 2 of 3</span></p>
     <h1>Waiting for your helper</h1>
-    <p>They can’t see anything yet. Keep this page open.</p>
-    <p class="status" id="waiting-status" role="status"></p>
-    <button data-do="stop">Stop</button>
+    <p class="lead">They can’t see anything yet. Keep this page open.</p>
+    <p class="status busy" id="waiting-status" role="status"></p>
+    <button data-do="stop"><svg aria-hidden="true"><use href="#halt"/></svg><span>Stop</span></button>
   </section>
 
   <section data-for="code">
+    <p class="step" data-at="2"><i></i><i></i><i></i><span>Step 2 of 3</span></p>
     <h1>Read these digits to them</h1>
-    <p id="code" class="digits"></p>
+    <p id="code" class="cells" role="img"></p>
     <p>Say them on the phone or with “Talk”. They type them on their page, and then you see their screen. That proves that nobody sits in between.</p>
     <div class="row">
-      <button data-do="talk" class="talk">Talk</button>
-      <button data-do="stop">Cancel</button>
+      <button data-do="talk" class="talk"><svg aria-hidden="true"><use href="#mic"/></svg><span>Talk</span></button>
+      <button class="quiet" data-do="stop"><span>Cancel</span></button>
     </div>
   </section>
 
   <section data-for="type">
+    <p class="step" data-at="2"><i></i><i></i><i></i><span>Step 2 of 3</span></p>
     <h1>Type the six digits</h1>
     <label for="typed">Your helper reads them to you. They can’t see your screen before you have typed them.</label>
     <form id="typing">
-      <input id="typed" class="digits" inputmode="numeric" autocomplete="off" maxlength="12" aria-describedby="type-status">
-      <button class="main">Done</button>
+      <div class="entry"><p id="cells" class="cells" aria-hidden="true"></p><input id="typed" inputmode="numeric" autocomplete="off" aria-describedby="type-status"></div>
+      <p class="status problem" id="type-status" role="status"></p>
+      <button class="main"><svg aria-hidden="true"><use href="#check"/></svg><span>Done</span></button>
     </form>
-    <p class="status" id="type-status" role="status"></p>
-    <button data-do="stop">Stop</button>
+    <button class="quiet" data-do="stop"><span>Cancel</span></button>
   </section>
 
   <section data-for="sharing">
+    <p class="step" data-at="3"><i></i><i></i><i></i><span>Step 3 of 3</span></p>
     <h1>Your helper sees your screen</h1>
-    <p>They can only look. They can’t click or type.</p>
-    <button class="main stop" data-do="stop">Stop sharing</button>
-    <p class="status" role="status"><span id="sharing-status"></span></p>
-    <button data-do="talk" class="talk">Talk</button>
+    <p class="lead">They can only look. They can’t click or type.</p>
+    <button class="main" data-do="stop"><svg aria-hidden="true"><use href="#halt"/></svg><span>Stop sharing</span></button>
+    <button data-do="talk" class="talk"><svg aria-hidden="true"><use href="#mic"/></svg><span>Talk</span></button>
+    <p class="status live" id="sharing-status" role="status"></p>
   </section>
 
   <section data-for="watch" id="watch">
-    <video id="screen" autoplay playsinline muted></video>
+    <div id="view"><video id="screen" autoplay playsinline muted></video></div>
     <p class="status" id="watch-status" role="status"></p>
     <div class="bar">
-      <span id="route"></span>
-      <button data-do="talk" class="talk">Talk</button>
-      <button data-do="full" id="full">Full screen</button>
-      <button class="main stop" data-do="stop">Stop</button>
+      <p class="live" id="route"></p>
+      <button data-do="talk" class="talk"><svg aria-hidden="true"><use href="#mic"/></svg><span>Talk</span></button>
+      <button data-do="zoom" id="zoom-button"><svg aria-hidden="true"><use href="#zoom"/></svg><span id="zoom-word">Zoom in</span></button>
+      <button data-do="full" id="full"><svg aria-hidden="true"><use href="#bigger"/></svg><span>Full screen</span></button>
+      <button class="main" data-do="stop"><svg aria-hidden="true"><use href="#halt"/></svg><span>Stop</span></button>
     </div>
   </section>
 
   <section data-for="over">
+    <svg class="mood" aria-hidden="true"><use href="#check" id="over-icon"/></svg>
     <h1 id="over-title"></h1>
-    <p id="over-text"></p>
-    <button class="main" data-do="home">Start page</button>
+    <p class="lead" id="over-text"></p>
+    <button class="main" data-do="home"><span>Start page</span></button>
   </section>
 
   <section data-for="old">
+    <svg class="mood" aria-hidden="true"><use href="#warn"/></svg>
     <h1>This browser is too old</h1>
-    <p>BloodViewer never works without its encryption, and this browser can’t do it. Please update it, or use a new Chrome, Edge, Firefox or Safari.</p>
+    <p class="lead">BloodViewer never works without its encryption, and this browser can’t do it. Please update it, or use a new Chrome, Edge, Firefox or Safari.</p>
   </section>
+  </div>
 </main>
 
 <footer>
-  <a class="donate" href="https://whydonate.com/fundraising/support-100-free-open-source-github-repositories" target="_blank" rel="noopener">Donate</a>
-  <a href="https://github.com/PacifAIst/bloodviewer" target="_blank" rel="noopener">Source code</a>
-  <span>Test version. Not reviewed by anyone outside the project.</span>
+  <a class="donate" href="https://whydonate.com/fundraising/support-100-free-open-source-github-repositories" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#heart"/></svg><span>Donate</span></a>
+  <a href="https://github.com/PacifAIst/bloodviewer" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#code-icon"/></svg><span>Source code</span></a>
+  <p>Test version. Not reviewed by anyone outside the project.</p>
 </footer>
 
 <audio id="sound" autoplay></audio>
@@ -147,19 +203,19 @@
     <h2 id="settings-title">Connection</h2>
     <p>Most people need nothing here. If two networks don’t let you connect, a TURN server passes everything on. It can’t read any of it. One of you is enough to have one.</p>
     <p><a href="https://www.expressturn.com" target="_blank" rel="noopener">Free account at ExpressTURN</a></p>
-    <label for="turn">TURN server</label>
-    <input id="turn" autocomplete="off" spellcheck="false" placeholder="turn:relay1.expressturn.com:3478">
-    <label for="turn-user">Username</label>
-    <input id="turn-user" autocomplete="off" spellcheck="false">
-    <label for="turn-pass">Password</label>
-    <input id="turn-pass" type="password" autocomplete="off">
-    <div class="row"><button type="button" data-do="test">Test the server</button><span id="test-result" role="status"></span></div>
-    <label class="tick"><input type="checkbox" id="relay">Hide my internet address: always use this server</label>
-    <label class="tick"><input type="checkbox" id="smooth">When I share: smooth movement instead of sharp text</label>
-    <p class="status" id="settings-problem" role="alert"></p>
+    <div><label for="turn">TURN server</label>
+    <input id="turn" class="mono" autocomplete="off" spellcheck="false" placeholder="turn:relay1.expressturn.com:3478"></div>
+    <div class="pair"><div><label for="turn-user">Username</label>
+    <input id="turn-user" autocomplete="off" spellcheck="false"></div>
+    <div><label for="turn-pass">Password</label>
+    <input id="turn-pass" type="password" autocomplete="off"></div></div>
+    <div class="row"><button type="button" data-do="test"><span>Test the server</span></button><p id="test-result" role="status"></p></div>
+    <label class="tick"><input type="checkbox" id="relay"><span>Hide my internet address: always use this server</span></label>
+    <label class="tick"><input type="checkbox" id="smooth"><span>When I share: smooth movement instead of sharp text</span></label>
+    <p class="status problem" id="settings-problem" role="alert"></p>
     <div class="row">
-      <button class="main">Save</button>
-      <button type="button" data-do="close">Cancel</button>
+      <button class="main"><span>Save</span></button>
+      <button type="button" data-do="close"><span>Cancel</span></button>
     </div>
   </form>
 </dialog>

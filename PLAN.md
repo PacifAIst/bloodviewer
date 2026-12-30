@@ -210,16 +210,7 @@ The design follows [UI UX Pro Max](https://github.com/nextlevelbuilder/ui-ux-pro
 /plugin install ui-ux-pro-max@ui-ux-pro-max-skill
 ```
 
-Its generator chose, for this product, the style **Dark Mode (OLED)** with **JetBrains Mono** and **IBM Plex Sans**. Its slate and green are replaced by our red on black.
-
-| Use | Colour | Contrast on the background |
-|---|---|---|
-| Background | `#0A0A0B` | |
-| Cards | `#161214` | |
-| Text | `#FF6B6B` | 7.1 : 1 (6.7 on cards) |
-| Headings, icons | `#FF4D4D` | 6.1 : 1 (5.7 on cards) |
-| Main button | white on `#C4121F` | 6.1 : 1 |
-| Lines, decoration | `#8B0000` | 2.0 : 1, **never for text** |
+**Done, 30 December 2026.** Its generator chose a minimal dark style with **JetBrains Mono** and **IBM Plex Sans**. Its slate and green are replaced by our red on black. What we use, what we changed, the colours with their contrast, and the drawing that goes along every step are in [design/README.md](design/README.md).
 
 **Rules**
 
@@ -239,7 +230,7 @@ Limits that the build checks. If one is broken, the build fails.
 
 | | Limit | Measured in step 0 |
 |---|---|---|
-| Page, first load, compressed | 500 KB | **251 KB** in step 2, of which 151 KB are the encryption, 71 KB the fonts and 8 KB the three languages |
+| Page, first load, compressed | 500 KB | **256 KB**, of which 151 KB are the encryption, 71 KB the fonts and 8 KB the three languages |
 | Connector for Windows | 1 MB | **443 KB**, 224 KB as a zip |
 | Connector, memory | 15 MB | 13.4 MB, of which 3.4 MB are its own |
 | Connector, processor when nobody moves the mouse | about 0% | |
@@ -320,7 +311,7 @@ Plus VAT. **Only helpers count.** The people who are helped are always free, and
 | 3 | **Scam question, typed code, Stop** | Without the right code nothing is shown. A program in between is always noticed |
 | 4 | **Control on Windows** | A first version has been sent to the Store. The helper opens Notepad and writes "¡Olé, señor!" from a phone and from a Mac |
 | 5 | **Attack it** | See section 14 |
-| 6 | **Look, with UI UX Pro Max** | Five people who aren't technical get help without instructions |
+| 6 | **Look, with UI UX Pro Max** (done early, right after step 2) | Five people who aren't technical get help without instructions |
 | 7 | **Beta** | Page online, connector in the Store and in winget, README with a 15-second film. Our own measurements for the comparison are published |
 | 8 | **Mac and Linux** | The same tests as on Windows |
 
@@ -344,7 +335,7 @@ Steps 2 and 3 are useful without the connector, so they can go online first.
 - Two homes behind their own routers find each other directly. With strict routers it needs TURN, and the page says so.
 - The picture comes back 4 seconds after a cable is plugged in again, and 7 seconds after a phone leaves the Wi-Fi.
 - The screen isn't even handed to the connection before the right code. If the page did it by mistake, the key worker refuses it, and a test makes that mistake on purpose.
-- On a phone, the screen of a computer is small. Zooming works with two fingers. Something better belongs to step 6.
+- On a phone, the screen of a computer is small. So there is a button that brings it closer, and one finger moves it.
 
 **What step 2 has left**
 

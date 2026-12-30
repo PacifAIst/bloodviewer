@@ -22,17 +22,29 @@ const WORDS = {
     "测试版，尚未经过项目以外的人审查。",
   ],
 
+  // The drawing and the steps
+  You: ["Tú", "你"],
+  "Your helper": ["Quien te ayuda", "帮助你的人"],
+  "The person you help": ["La persona a la que ayudas", "你要帮助的人"],
+  "Step 1 of 3": ["Paso 1 de 3", "第 1 步，共 3 步"],
+  "Step 2 of 3": ["Paso 2 de 3", "第 2 步，共 3 步"],
+  "Step 3 of 3": ["Paso 3 de 3", "第 3 步，共 3 步"],
+
   // The helper makes a link
   "Help someone with their computer": ["Ayuda a alguien con su ordenador", "帮别人解决电脑问题"],
-  "Make a link and send it to them. They open it and show you their screen. Nobody has to install anything.": [
-    "Crea un enlace y envíaselo. Lo abre y te enseña su pantalla. Nadie tiene que instalar nada.",
-    "创建一个链接发给对方。对方打开后，就能给你看屏幕。谁都不用安装任何东西。",
+  "Make a link and send it to them. They open it and show you their screen.": [
+    "Crea un enlace y envíaselo. Lo abre y te enseña su pantalla.",
+    "创建一个链接发给对方。对方打开后，就能给你看屏幕。",
+  ],
+  "Nothing to install to see the screen": ["Nada que instalar para ver la pantalla", "看屏幕无需安装任何东西"],
+  "Encrypted from device to device": ["Cifrado de dispositivo a dispositivo", "设备之间全程加密"],
+  "They can stop at any moment": ["Puede parar en cualquier momento", "对方随时可以停止"],
+  "Do you need help yourself?": ["¿Eres tú quien necesita ayuda?", "需要帮助的是你吗？"],
+  "Ask someone you trust to open this page and send you a link.": [
+    "Pide a alguien de confianza que abra esta página y te envíe un enlace.",
+    "请你信任的人打开这个网页，给你发一个链接。",
   ],
   "Help someone": ["Ayudar a alguien", "帮助别人"],
-  "Do you need help yourself? Ask someone you trust to open this page and send you a link.": [
-    "¿Eres tú quien necesita ayuda? Pide a alguien de confianza que abra esta página y te envíe un enlace.",
-    "需要帮助的是你吗？请你信任的人打开这个网页，给你发一个链接。",
-  ],
   "Send this link to them": ["Envíale este enlace", "把这个链接发给对方"],
   "Send it only to the person you help. They open it on their computer.": [
     "Envíalo solo a la persona a la que ayudas. Tiene que abrirlo en su ordenador.",
@@ -65,10 +77,9 @@ const WORDS = {
     "Quien te ha enviado el enlace verá todo lo que haya en tu pantalla. Cierra antes tu banco y tu correo.",
     "发给你链接的人会看到你屏幕上的一切。请先关闭网上银行和邮箱。",
   ],
-  "When your browser asks, choose the entire screen.": [
-    "Cuando el navegador pregunte, elige la pantalla completa.",
-    "浏览器询问时，请选择“整个屏幕”。",
-  ],
+  "Press the red button.": ["Pulsa el botón rojo.", "按下红色按钮。"],
+  "Choose the entire screen, and click on its picture.": ["Elige toda la pantalla y haz clic en su imagen.", "选择“整个屏幕”，再点击它的图片。"],
+  "Press “Share”.": ["Pulsa «Compartir».", "点击“分享”。"],
   "Share my screen": ["Compartir mi pantalla", "共享我的屏幕"],
   "No, thank you": ["No, gracias", "不用了，谢谢"],
   "Nothing was shared. Press the button again if you want to.": [
@@ -102,9 +113,9 @@ const WORDS = {
   ],
   Done: ["Listo", "完成"],
   "It has to be six digits.": ["Tienen que ser seis números.", "必须是六位数字。"],
-  "Those are not the right digits. Ask your helper to read them once more.": [
-    "Esos no son los números correctos. Pide a quien te ayuda que los lea otra vez.",
-    "数字不对。请让帮助你的人再念一遍。",
+  "Those are not the right digits. Ask your helper to read them once more. Tries left: {0}": [
+    "Esos no son los números correctos. Pide a quien te ayuda que los lea otra vez. Intentos que quedan: {0}",
+    "数字不对。请让帮助你的人再念一遍。剩余次数：{0}",
   ],
 
   // During the session
@@ -114,6 +125,8 @@ const WORDS = {
   Talk: ["Hablar", "说话"],
   "Stop talking": ["Dejar de hablar", "停止说话"],
   "No microphone": ["Sin micrófono", "没有麦克风"],
+  "Zoom in": ["Ampliar", "放大"],
+  "Whole screen": ["Ver entera", "查看全部"],
   "Full screen": ["Pantalla completa", "全屏"],
   "Here comes their screen…": ["Aquí llega su pantalla…", "对方的屏幕马上出现…"],
   "The connection is lost. Looking for a new way…": ["Se ha perdido la conexión. Buscando otro camino…", "连接断开，正在寻找新的线路…"],
