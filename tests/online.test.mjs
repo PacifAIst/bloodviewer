@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { setTimeout as wait } from "node:timers/promises";
 import { test } from "node:test";
 import WebSocket from "ws";
-import { launch, person, PHONE, share, until } from "./browser.mjs";
+import { flowing, launch, meet, person, PHONE, until } from "./browser.mjs";
 
 const site = new URL(process.env.SITE ?? "https://bloodviewer.pages.dev");
 
@@ -49,8 +49,15 @@ test("a phone sees the screen of a computer", async () => {
     const helper = await person(browser, site, { size: PHONE, locale: "es-ES" });
     await until(helper, "home");
     const start = Date.now();
-    await share(helper, (link) => person(browser, link));
+    const { person: other, code } = await meet(helper, (link) => person(browser, link));
+    await other.locator("#typed").pressSequentially(code.replace(" ", ""));
+    await until(helper, "watch");
+    await flowing(helper);
     console.log(`# from the first click to a moving picture: ${((Date.now() - start) / 1_000).toFixed(1)} s`);
+    // The window that stays on top of everything, and its pause.
+    await other.waitForFunction(() => window.documentPictureInPicture.window?.document.querySelector("[data-do=pause]"));
+    await other.evaluate(() => window.documentPictureInPicture.window.document.querySelector("[data-do=pause]").click());
+    await helper.waitForFunction(() => document.querySelector("#watch-status").textContent.includes("ha pausado"));
   } finally {
     await browser.close();
   }
