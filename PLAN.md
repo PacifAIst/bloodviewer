@@ -1,0 +1,305 @@
+<!-- Copyright (C) 2026 Manuel Herrador Muñoz
+     SPDX-License-Identifier: AGPL-3.0-only -->
+
+# BloodViewer: build plan
+
+**Status, 30 December 2026: plan only. Nothing is built yet.**
+
+Remote help for people who have never done it before. Open a link, press "Share my screen", and the person you trust can see it. If they need to click for you, one tiny program written in [Blood](https://github.com/anomalyco/blood) lets them. Everything is encrypted from device to device with post-quantum keys.
+
+**Three promises:** nothing to install to see, one small file to control, and nobody gets in without you.
+
+## 1. The idea
+
+The browser already captures the screen, compresses the video, crosses routers and plays the picture. The one thing it can't do is move the mouse of a PC. So we write only that part.
+
+```mermaid
+flowchart LR
+    H["Helper<br/>any browser, also on a phone"] <-- "screen, voice, clicks<br/>post-quantum, direct" --> P["Page of the person<br/>who needs help"]
+    P -- "clicks and keys<br/>inside the same PC" --> C["Blood connector"]
+    C --> M["Mouse and keyboard"]
+    H -. "sealed handshake" .- R["Cloudflare room"]
+    R -. "sealed handshake" .- P
+```
+
+| Piece | What it is | Origin |
+|---|---|---|
+| Page | One web page for both people | Tailzap, with the screen in place of the camera |
+| Room | Introduces the two browsers and can't read what they say | Tailzap's Cloudflare Worker |
+| Connector | Receives clicks and keys from the page | New, in Blood |
+
+**Not in version 1:** accounts, unattended access, an Android app, file transfer, a business edition.
+
+## 2. What people do
+
+**The helper**
+
+1. Opens BloodViewer and presses "Help someone".
+2. Sends the link by message or email, or shows the QR code.
+
+**The person who needs help**
+
+1. Opens the link and answers the scam question (section 5).
+2. Presses "Share my screen" and picks the whole screen. **The helper sees it now. Nothing was installed.**
+3. Types the six digits that the helper reads out.
+4. Only if the helper has to click: presses "Allow control", gets the connector and says yes.
+
+"Stop" is on screen the whole time.
+
+| System | Can help | Can share the screen | Can be controlled |
+|---|---|---|---|
+| Windows 10 and 11 | Yes | Yes | **First** |
+| Mac | Yes | Yes, in Chrome, Edge or Firefox | Second |
+| Linux | Yes | Yes | Third |
+| Android, iPhone | Yes | No, mobile browsers can't | No |
+
+## 3. What we take from Tailzap
+
+| Part | Lines | What happens to it |
+|---|---|---|
+| `tz-crypto`: keys, rotation, frames | 1,245 | Kept. Only its labels change, from `tailzap v1` to `bloodviewer v1` |
+| `tz-cipher`: the worker that holds the keys | 599 | Kept |
+| `tz-wire`: messages | 1,159 | Kept without the parts about faces and voices, plus control messages |
+| `tz-signal`: the room | 303 | Kept without the YouTube pictures |
+| `tz-web`: the page | 8,834 | Link, QR, settings, languages and connection kept. Look and flow are new |
+| Test vectors, network tests, old-browser tests | | Kept, with new recorded values for the new labels |
+| `tz-face`, `tz-fx`, `tz-voice` | 7,495 | **Dropped**, together with 1.7 MB of face models |
+
+New labels matter: a key of one product must never mean anything in the other. The author owns Tailzap, so the code can be reused under any licence.
+
+## 4. Post-quantum safety
+
+The protocol is Tailzap's, described byte by byte in its [PROTOCOL.md](https://github.com/PacifAIst/tailzap/blob/main/docs/PROTOCOL.md).
+
+- **Keys:** X25519 *and* ML-KEM-1024. An attacker has to break both.
+- **Rotation:** new keys every 2 minutes. After 3 minutes without new ones, sending stops.
+- **No weaker mode.** If the post-quantum layer isn't there, there is no session.
+- **Two layers:** the browser's own DTLS stays underneath ours.
+- **Screen, voice, clicks and keys** all go through it. The room and any TURN server see only sealed data.
+- **The connector has no cryptography.** It talks only to the page on the same PC. Blood's cryptography is unaudited, so we don't use it for any secret.
+
+Encryption doesn't slow anything down: compiled natively on one 2.1 GHz server core, Tailzap's code did a whole key round in 0.34 ms and sealed 3 Gbit/s in network-size pieces. In the browser it runs as WebAssembly, which is slower and still has to be measured.
+
+**What we may say:** "post-quantum encryption, with no weaker fallback". **What we may not say:** "unbreakable", "audited" or "the first". Nobody outside the project has reviewed it.
+
+## 5. The spirit of Unhand
+
+Remote help is the tool of phone scammers. [Unhand](https://unhand.space) exists to stop them, so BloodViewer must be a poor tool for them.
+
+| Rule | How |
+|---|---|
+| **Ask first** | Before sharing: "Did someone phone you, or did a warning on your screen tell you to do this?" *Yes* leads to a calm page: hang up, call someone you know. It offers no way around it for that link |
+| **See is not control** | Every session starts with seeing only. Control is a second yes, and ends with the session |
+| **The code is typed, not compared** | The person types the six digits. That proves nobody sits in between |
+| **Never hidden** | A small window on top of everything says who can click, with a large "Stop". There is no silent mode, and no setting for one |
+| **Your hand wins** | If the pointer isn't where the connector left it, the person has moved the mouse, and the helper waits 2 seconds. This needs no spying on the mouse |
+| **Nothing stays behind** | The connector ends with the session. It never starts with the PC, never updates itself and saves nothing |
+| **Protect the bank** | Before sharing, the page says: close your bank, the helper sees everything |
+| **Unhand must catch us** | The connector uses the normal Windows function that marks its clicks as made by a program. It never pretends to be a real mouse. Our tests run Unhand and must see it cut the connection |
+
+People who have Unhand and really want help press its "Pause for half an hour". We don't ask for an exception.
+
+**The honest limit:** the six digits stop an eavesdropper, not a liar. A scammer can read them out too. The question, the warnings and the visible "Stop" are what helps there, and they don't help everybody.
+
+## 6. The Blood connector
+
+One program, one job, about 1,000 lines. Few enough to read in an evening.
+
+**Where the hype meets the rules.** Blood came out on 22 December 2026 and is at 0.0.28. It is early pre-alpha, its Windows support is experimental, and its ownership checker has known gaps. That is why the connector is so small and holds no secrets.
+
+- Version and SHA-256 of the compiler are pinned. We upgrade on purpose, never automatically.
+- Built for old PCs as well (`BLOOD_CPU=generic`). Otherwise it needs a processor from about 2013 or newer.
+- If Blood fails step 0, the same 1,000 lines can be written in Rust. Nothing else in this plan changes.
+
+### How it talks to the page
+
+- It listens on `127.0.0.1` only, so no other device can reach it. The page connects with a WebSocket.
+- **Only our page:** it checks the `Origin` and `Host` of the connection against our exact address, accepts one connection, and refuses everything else.
+- **Only with a yes:** it shows its own window, "Let this session use your mouse and keyboard?", which no web page can press.
+- **Only for now:** page closed, connection lost or 10 seconds of silence means it lets go of all keys and ends.
+
+Chrome, Edge and Firefox ask the person before a page may reach a program on the same PC. The page explains this one click before it appears. Safari doesn't allow the connection at all, so on a Mac the person who shares uses Chrome, Edge or Firefox.
+
+### Messages
+
+Fixed sizes, binary, and nothing else is accepted.
+
+| Message | Content |
+|---|---|
+| Hello | Version of the protocol, random number of the session |
+| Screens | Position and size of each screen (connector to page) |
+| Move | Place as a fraction of the shared screen |
+| Button, wheel | Which one, down or up, how far |
+| Key | Physical key, down or up, for shortcuts and special keys |
+| Text | One character, so that ñ, é and 漢 work whatever keyboard each person has |
+| Paused, stopped | The person's hand has won, or has pressed "Stop" |
+
+There is no message to start a program, read a file or read the clipboard. A stolen page could move the mouse, and nothing more.
+
+### Details that decide whether it feels good
+
+- **Two screens:** the browser doesn't say which one is shared. The page compares sizes, and asks if two are alike.
+- **Scaled screens:** the connector works in real pixels, so clicks land in the right place at 125% or 150%.
+- **Stuck keys:** everything is released at the end, also after a crash of the page.
+- **Many mouse moves:** only the newest place is sent, once per picture, so the pointer never lags behind.
+- **Administrator windows:** Windows doesn't let normal programs click there. The page tells the helper, and the person clicks. We don't ask for administrator rights.
+
+### Systems
+
+| | How it clicks | Permission of the system |
+|---|---|---|
+| Windows | `SendInput` | None |
+| Mac | `CGEventPost` | Accessibility, once |
+| Linux, X11 | XTest | None |
+| Linux, Wayland | The RemoteDesktop portal | Asked every session |
+
+Blood is tested on Macs with Apple chips and macOS 15 or newer. Intel Macs are cross-compiled and untested, so we promise nothing there.
+
+## 7. Getting the connector
+
+| System | Main way | Extra |
+|---|---|---|
+| Windows | Button to the Microsoft Store. Microsoft signs the package, so there should be no warning | `winget install`, with a copy button |
+| Mac | `curl -fsSL https://bloodviewer.pages.dev/connect.sh \| sh` | Homebrew |
+| Linux | The same command | deb and rpm |
+
+- The Store button comes first because "open a terminal and paste this" is what scammers say. The command sits behind "Other ways", with a warning: *never paste a command because a caller tells you to.*
+- The script is short and readable, contains the SHA-256 of the file, and refuses anything else. It needs no administrator.
+- Files are built by GitHub Actions with an attestation, so anyone can check that they come from this source.
+- The page can open an installed connector through a `bloodviewer:` link.
+- An unsigned file outside of the Store can still be stopped by Smart App Control.
+
+## 8. Connection
+
+- **Direct first:** two devices in the same house talk directly over the local network, and at its speed. The introduction still needs internet for a moment.
+- **STUN:** `stun.cloudflare.com:3478`, as in Tailzap.
+- **TURN, optional:** for the roughly 1 in 5 connections that don't work directly. The settings have a preset for [ExpressTURN](https://expressturn.com). Everyone enters their own free account. **Ours is never in the page**, where anyone could take it.
+  - Free: 1,000 GB a month on port 3478. That is about 275 hours at 8 Mbit/s, if traffic is counted once.
+  - Strict company networks may need port 443, which is in the paid plan.
+- **Relay only:** hides the internet address of each person from the other.
+
+**Picture:** up to 60 pictures per second if browser, PC and line can do it. Two settings: "Sharp text" (default) and "Smooth movement". How fast it is depends on the browser's encoder and the line, not on Blood.
+
+## 9. Look
+
+The design follows [UI UX Pro Max](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill): install it before touching the page, and keep its result in `design/`.
+
+```text
+/plugin marketplace add nextlevelbuilder/ui-ux-pro-max-skill
+/plugin install ui-ux-pro-max@ui-ux-pro-max-skill
+```
+
+Its generator chose, for this product, the style **Dark Mode (OLED)** with **JetBrains Mono** and **IBM Plex Sans**. Its slate and green are replaced by our red on black.
+
+| Use | Colour | Contrast on the background |
+|---|---|---|
+| Background | `#0A0A0B` | |
+| Cards | `#161214` | |
+| Text | `#FF6B6B` | 7.1 : 1 (6.7 on cards) |
+| Headings, icons | `#FF4D4D` | 6.1 : 1 (5.7 on cards) |
+| Main button | white on `#C4121F` | 6.1 : 1 |
+| Lines, decoration | `#8B0000` | 2.0 : 1, **never for text** |
+
+**Rules**
+
+- One question and one large button per screen. Words that a grandmother uses: "Share my screen", not "Start session".
+- Everything is red, so colour can't mean danger. Warnings have an icon, a title and a filled box.
+- Buttons are at least 48 px high with 8 px between them. "Stop" is always in the same place.
+- Visible focus, everything works with the keyboard, and dialogs close with Escape.
+- Drawn icons, no emoji. No movement for people who asked their device for less.
+- Checked at 375, 768, 1024 and 1440 px.
+- Fonts come from our own site. Nothing is loaded from anyone else.
+- English, Spanish and Chinese from the first day.
+- **Donate** button on the first and last page, in the connector's window and in the README, to the [same page](https://whydonate.com/fundraising/support-100-free-open-source-github-repositories) as the other projects. Not during a session. The Store's rules are checked before the Store version has it.
+
+## 10. Super light
+
+Limits that the build checks. If one is broken, the build fails.
+
+| | Limit |
+|---|---|
+| Page, first load, compressed | 500 KB |
+| Connector for Windows | 1 MB |
+| Connector, memory | 15 MB |
+| Connector, processor when nobody moves the mouse | about 0% |
+| From link to first picture, on a normal line | 5 s |
+| Click to visible result, same network | 100 ms |
+
+These are goals. Step 0 measures the connector, and we correct the table if a number turns out to be impossible.
+
+## 11. Repository and hosting
+
+```
+crates/       the page and the encryption, from Tailzap (Rust)
+connector/    the connector (Blood)
+signal/       the Cloudflare room
+web/          HTML, styles, fonts, icons, connect.sh
+design/       result of UI UX Pro Max, and our colours
+vectors/      test values, and the second implementation in Python
+tests/        whole sessions in real browsers, and attacks on the connector
+docs/         PROTOCOL.md, THREATS.md
+```
+
+- **Page:** `bloodviewer.pages.dev` on Cloudflare's free plan, deployed from GitHub, if the name is still free. `bloodviewer.com` later.
+- **Room:** a Worker of its own, because Pages can't hold it. Its address is a setting of the build.
+- **When the domain changes,** the connector has to know the new address. So `bloodviewer.com` goes into its list as soon as we own it, and never before: whoever owns that name could use the mouse.
+- Strict Content Security Policy as in Tailzap, plus exactly one exception for the connector's address on the same PC.
+- No statistics, no cookies, no logs of who helped whom.
+
+## 12. Licence
+
+- **AGPL-3.0-only** for everything in version 1, with Tailzap's contributor agreement.
+- **BSL 1.1** for a separate business program later: managed teams, central rules, company login, audit export. Every version of it becomes Apache-2.0 after four years, as in PostQNet.
+- With this split, companies may use the basic app for free under the AGPL. If every company should pay, the app itself has to be under the BSL. **This has to be decided before the first release.**
+- A lawyer should read the final texts.
+
+## 13. Build order
+
+| Step | Build | Done when |
+|---|---|---|
+| 0 | **Proof of Blood** | GitHub Actions builds a connector on Windows that moves the pointer when a test page tells it to. Size and memory are known. If not: stop, and decide about Rust |
+| 1 | **Encryption** | All tests of Tailzap pass with the new labels, and the Python program recomputes a recorded session |
+| 2 | **See only** | Two computers on different networks share a screen, and a phone can watch. Works in the newest Chrome, Edge and Firefox, and in Chrome 141 |
+| 3 | **Scam question, typed code, Stop** | Without the right code nothing is shown. A program in between is always noticed |
+| 4 | **Control on Windows** | The helper opens Notepad and writes "¡Olé, señor!" from a phone and from a Mac |
+| 5 | **Attack it** | See section 14 |
+| 6 | **Look and languages** | Five people who aren't technical get help without instructions |
+| 7 | **Beta** | Page online, connector in the Store and in winget, README with a 15-second film |
+| 8 | **Mac and Linux** | The same tests as on Windows |
+
+Steps 2 and 3 are useful without the connector, so they can go online first.
+
+## 14. How it is checked
+
+- **Connector:** another site, a wrong `Host`, a second connection, a message that is too long, too short or random: all refused. Random messages for an hour, without a crash.
+- **Scams:** Unhand stops a controlled session. The answer "yes, someone phoned me" never leads to sharing.
+- **Encryption:** every byte changed in turn, and nothing changed is accepted. Lost and repeated messages.
+- **Network:** two routers in between, the same network, TURN only, and a line that breaks for 10 seconds.
+- **Real devices:** a Windows 10 PC, a Windows 11 Home laptop, two screens at different scales, an Android phone, an iPhone.
+- **An outside review** before the word "beta" goes away.
+
+## 15. Risks
+
+| Risk | Answer |
+|---|---|
+| Blood changes or breaks | Pinned version, little code, Rust as the way out |
+| Antivirus programs dislike the connector | Store first, no hooks, no driver, no autostart, open source |
+| The Store or winget says no | The other one, then a plain download with an honest warning |
+| Somebody changes the page on the server | Deployed only from GitHub, and two-factor login everywhere. The connector asks in its own window. A changed page could still show a false code, and we say so in THREATS.md |
+| Scammers use it anyway | Section 5, an address for reports, and no features that they need, such as hidden or unattended access |
+| Browsers change the permission for local programs | Tested in every new version. The page falls back to seeing only |
+
+## 16. Launch
+
+Blood is new and people are curious, so the first good programs in it get attention. That lasts weeks, not months: see-only and the Windows connector come first, everything else can wait.
+
+- **One sentence:** "Help someone with their computer. Nothing to install to see, a tiny Blood program to click, post-quantum in between."
+- **For developers:** the connector's source, its real size, and an honest text about what worked in Blood and what didn't. That is worth more than praise.
+- **For everybody else:** no word about Blood or quantum on the first screen. "Safe help from someone you trust" is enough.
+- We say "written in Blood". We don't use their logo, and we say that we don't belong to them.
+- The name can sound medical, so "remote help" always stands next to it, above all in the Store.
+- Only measured numbers.
+
+## 17. Later, if people ask
+
+A short number to say on the phone instead of a link. Files. Sharing the screen of an Android phone, with a signed app that starts from Tailzap's. Access to your own PC when nobody is there. The business program.
