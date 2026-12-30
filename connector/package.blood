@@ -1,0 +1,21 @@
+/// The BloodViewer connector: moves the mouse of this PC when our own page asks for it.
+/// It can reach the network and the clock, and three functions of Windows. Nothing else.
+Package {
+    name: "bloodviewer"
+    version: "0.0.1"
+    src: "src"
+    entry: "bloodviewer.main"
+    caps: [.Net, .Clock]
+    ffi: Ffi {
+        symbols: ["SendInput", "MessageBoxW"]
+        windows: Link {
+            libs: ["user32"]
+            ld_flags: ["-Wl,/SUBSYSTEM:WINDOWS"]
+        }
+    }
+    windows: Windows {
+        product: "BloodViewer"
+        description: "BloodViewer connector"
+        copyright: "(C) 2026 Manuel Herrador Muñoz, AGPL-3.0-only"
+    }
+}

@@ -1,0 +1,15 @@
+<!doctype html><meta charset="utf-8"><title>waiting</title>
+<script>
+// Stands in for the real page: moves the pointer along a line and ends at a known place.
+const line = new WebSocket("ws://127.0.0.1:47816/1");
+line.binaryType = "arraybuffer";
+const place = (x, y) => { const m = new DataView(new ArrayBuffer(5)); m.setUint8(0, 1); m.setUint16(1, x, true); m.setUint16(3, y, true); line.send(m); };
+line.onopen = () => { document.title = "asked"; setInterval(() => line.readyState === 1 && line.send(new Uint8Array([0])), 1000); };
+line.onmessage = async (e) => {
+  if (new Uint8Array(e.data)[0] !== 1) return;
+  for (let i = 0; i <= 200; i++) { place(i * 160, i * 80); await new Promise((r) => setTimeout(r, 5)); }
+  place(16384, 49152); // a quarter from the left, three quarters down
+  document.title = "moved";
+};
+line.onclose = () => { document.title = document.title === "waiting" ? "refused" : document.title; };
+</script>

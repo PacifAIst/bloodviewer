@@ -1,0 +1,69 @@
+# Copyright (C) 2026 Manuel Herrador Muñoz
+# SPDX-License-Identifier: AGPL-3.0-only
+name: connector
+
+on:
+  push:
+    paths: ["connector/**", ".github/workflows/connector.yml"]
+  pull_request:
+    paths: ["connector/**", ".github/workflows/connector.yml"]
+
+permissions:
+  contents: read
+
+env:
+  BLOOD_VERSION: 0.0.28
+  BLOOD_COMMIT: c3b7430d145ebedb7248e0b92a86780d14c8c211
+  BLOOD_SHA256: 096ab95093b94792736121437f43f5eed7a240d14030196c126db79dd1f6aa0b
+  # Every 64-bit PC, not only those with AVX2.
+  BLOOD_CPU: x86-64
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v5
+
+      - name: Get the pinned version of Blood
+        run: |
+          $script = "$env:RUNNER_TEMP\install.ps1"
+          Invoke-WebRequest "https://raw.githubusercontent.com/anomalyco/blood/$env:BLOOD_COMMIT/tools/install/install.ps1" -OutFile $script
+          & $script -Version $env:BLOOD_VERSION -ExpectedSha256 $env:BLOOD_SHA256 -InstallRoot "$env:RUNNER_TEMP\blood" -NoPathUpdate
+          "$env:RUNNER_TEMP\blood\bin" >> $env:GITHUB_PATH
+
+      - name: Check
+        working-directory: connector
+        run: |
+          blood --version
+          blood check
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+      - name: Test
+        working-directory: connector
+        run: blood test
+
+      - name: Build
+        working-directory: connector
+        run: |
+          blood build bloodviewer.main -o "$env:RUNNER_TEMP\bloodviewer.exe"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Get-Item "$env:RUNNER_TEMP\bloodviewer.exe" | Format-List Length
+
+      - name: Move the mouse
+        working-directory: connector/test
+        run: |
+          npm install --no-save --no-package-lock --ignore-scripts puppeteer-core@24
+          & "C:\Program Files\Git\usr\bin\openssl.exe" req -x509 -newkey rsa:2048 -nodes -keyout key.pem -out cert.pem -days 2 -subj "/CN=test"
+          node proof.mjs "$env:RUNNER_TEMP\bloodviewer.exe" cert.pem key.pem
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: connector-windows
+          path: ${{ runner.temp }}/bloodviewer.exe
+          if-no-files-found: ignore

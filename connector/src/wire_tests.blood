@@ -1,0 +1,72 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
+namespace bloodviewer
+
+priv const GOOD: str = "GET /1 HTTP/1.1\r\nHost: 127.0.0.1:47816\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nOrigin: https://bloodviewer.pages.dev\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ=="
+
+test "the answer is the one of RFC 6455" {
+    assert (accept_key("dGhlIHNhbXBsZSBub25jZQ==") ?? "") == "s3pPLMBiTxaQ9kYGzzhZRbK+xOo="
+    assert accept_key("short").is_none()
+}
+
+test "our page is let in" {
+    assert (answer(GOOD) ?? "").contains("101 Switching Protocols")
+}
+
+test "nobody else is let in" {
+    let changes: Vec<(str, str)> = [
+        ("https://bloodviewer.pages.dev", "https://evil.example"),
+        ("https://bloodviewer.pages.dev", "http://bloodviewer.pages.dev"),
+        ("https://bloodviewer.pages.dev", "https://bloodviewer.pages.dev.evil.example"),
+        ("https://bloodviewer.pages.dev", "null"),
+        ("Origin: https://bloodviewer.pages.dev\r\n", ""),
+        ("Host: 127.0.0.1:47816", "Host: evil.example:47816"),
+        ("Host: 127.0.0.1:47816\r\n", ""),
+        ("GET /1 ", "GET / "),
+        ("GET ", "POST "),
+        ("Version: 13", "Version: 8"),
+        ("Upgrade: websocket", "Upgrade: h2c"),
+        ("Connection: Upgrade", "Connection: close"),
+        ("dGhlIHNhbXBsZSBub25jZQ==", "x"),
+        ("Origin: ", "Origin: https://bloodviewer.pages.dev\r\nOrigin: "),
+    ]
+    for change in changes {
+        let (from, to) = change
+        let changed = GOOD.replace(from, to)
+        assert changed != GOOD
+        assert answer(changed).is_none()
+    }
+}
+
+test "messages are taken out one by one" {
+    // Key 1 2 3 4, and the message 1, x = 0x0201, y = 0x0403.
+    let move_frame: Vec<u8> = [0x82, 0x85, 1, 2, 3, 4, 1 ^ 1, 1 ^ 2, 2 ^ 3, 3 ^ 4, 4 ^ 1]
+    let whole = frame(move_frame.view_of())
+    assert whole is .Body { body, used } && used == 11 && order(body.view_of()) == .Some(.Move { x: 0x0201, y: 0x0403 })
+    for cut in 0..11 { assert frame(move_frame.view_of()[0..cut]) is .More }
+}
+
+test "strange messages are refused" {
+    let text: Vec<u8> = [0x81, 0x81, 0, 0, 0, 0, 0]
+    let unmasked: Vec<u8> = [0x82, 1, 0]
+    let long: Vec<u8> = [0x82, 0xfe, 0xff, 0xff]
+    let piece: Vec<u8> = [0x02, 0x81, 0, 0, 0, 0, 0]
+    assert frame(text.view_of()) is .Bad
+    assert frame(unmasked.view_of()) is .Bad
+    assert frame(long.view_of()) is .Bad
+    assert frame(piece.view_of()) is .Bad
+    let unknown: Vec<u8> = [9]
+    let short: Vec<u8> = [1, 0, 0]
+    assert order(unknown.view_of()).is_none()
+    assert order(short.view_of()).is_none()
+}
+
+test "random bytes never break it" (seed: u64, mut random: std.Tape) {
+    let bytes: Vec<u8> = []
+    for _i in 0..random.pick(40) { bytes.push(random.pick(256).to_u8()) }
+    if frame(bytes.view_of()) is .Body { body, used } {
+        assert used <= bytes.len()
+        let _ = order(body.view_of())
+    }
+}

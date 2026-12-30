@@ -1,0 +1,113 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
+/// Waits for our page, asks the person, and obeys until the page is gone.
+namespace bloodviewer
+
+priv const SECOND: u64 = 1_000_000_000
+/// Nobody came: the connector ends by itself.
+priv const WAIT_FOR_PAGE: u64 = 120 * SECOND
+/// A browser asks at once. Whoever is slower isn't one.
+priv const WAIT_FOR_HEAD: u64 = 2 * SECOND
+/// The page says every 3 seconds that it's still there.
+priv const SILENCE: u64 = 10 * SECOND
+
+pub fn main() -> u8 {
+    provide { std.sys.Net.Live, std.sys.Poll.Live, std.sys.Clock.Live, User32 } {
+        try {
+            run()?
+            0
+        } catch {
+            std.sys.IoError { .. } => 1,
+        }
+    }
+}
+
+priv fn run() needs { std.sys.Net, std.sys.Poll, std.sys.Clock, User32 } fails { std.sys.IoError } {
+    let page = wait_for_page()?
+    defer std.sys.Net.close_quiet(move page)
+    // Nobody is listening any more, so there can't be a second page.
+    if !person_agrees() { return }
+    // One message with the single byte 1: go ahead.
+    std.sys.Net.send(page, [0x82u8, 1u8, 1u8])?
+    obey(page)?
+}
+
+/// Whether `fd` has something for us before `until`.
+priv fn ready(fd: std.os.Fd, until: u64) -> bool
+    needs { std.sys.Poll, std.sys.Clock } fails { std.sys.IoError }
+{
+    let poller = std.sys.Poll.open()?
+    defer { let _ = try std.sys.Poll.close(mut poller) }
+    std.sys.Poll.register_fd(mut poller, fd.borrow(), std.sys.Token { raw: 0 }, std.sys.Interest.of(.Readable))?
+    let events: Vec<std.sys.PollEvent> = []
+    loop {
+        let now = std.sys.Clock.now()
+        if now >= until { return false }
+        if std.sys.Poll.wait(mut poller, mut events, .Some(until - now))? > 0 { return true }
+    }
+}
+
+/// The first connection that comes from our own page. All others are sent away.
+priv fn wait_for_page() -> std.os.Fd
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { std.sys.IoError }
+{
+    let listener = std.sys.Net.listen(std.sys.SocketAddr.localhost(PORT), std.sys.ListenOptions { backlog: 4 })?
+    defer std.sys.Net.close_quiet(move listener)
+    let until = std.sys.Clock.now() + WAIT_FOR_PAGE
+    loop {
+        if !ready(listener, until)? { fail std.sys.io(std.sys.IoKind.TimedOut, "") }
+        let guest = std.sys.Net.accept(listener)?
+        let welcome: bool = (try greet(guest)).ok() ?? false
+        if welcome { return move guest }
+        std.sys.Net.close_quiet(move guest)
+    }
+}
+
+/// Reads what the guest wants, and answers. `false` if it isn't our page.
+priv fn greet(guest: std.os.Fd) -> bool
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { std.sys.IoError }
+{
+    let until = std.sys.Clock.now() + WAIT_FOR_HEAD
+    let rx = std.bytes.Bytes.new()
+    loop {
+        if rx.len() >= MAX_HEAD || !ready(guest, until)? { return false }
+        if std.sys.Net.recv_upto(guest, mut rx, MAX_HEAD - rx.len())? == 0 { return false }
+        let text: str = rx.to_str() ?? return false
+        if text.ends_with("\r\n\r\n") {
+            let reply: str = answer(text[0..text.len() - 4]) ?? {
+                std.sys.Net.send(guest, "HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n")?
+                return false
+            }
+            std.sys.Net.send(guest, reply)?
+            return true
+        }
+    }
+}
+
+/// Does what the page says, until it leaves, falls silent or says something strange.
+priv fn obey(page: std.os.Fd) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, User32 } fails { std.sys.IoError } {
+    let rx = std.bytes.Bytes.new()
+    loop {
+        if !ready(page, std.sys.Clock.now() + SILENCE)? { return }
+        if std.sys.Net.recv_upto(page, mut rx, 4096)? == 0 { return }
+        let all: Vec<u8> = rx.view_of().to_vec()
+        let at: u64 = 0
+        // Only the newest place counts. The ones before it are already the past.
+        let target: Option<Order> = .None
+        while at < all.len() {
+            match frame(all.view_of()[at..all.len()]) {
+                .More => break,
+                .Bye | .Bad => return,
+                .Body { body, used } => {
+                    at += used
+                    let wish: Order = order(body.view_of()) ?? return
+                    if wish is .Move { .. } { target = .Some(wish) }
+                },
+            }
+        }
+        if target is .Some(.Move { x, y }) { let _ = move_to(x, y) }
+        rx.clear()
+        rx.push_bytes(all.view_of()[at..all.len()])
+    }
+}
