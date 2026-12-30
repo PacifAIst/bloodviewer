@@ -312,8 +312,8 @@ Plus VAT. **Only helpers count.** The people who are helped are always free, and
 | 4 | **Control on Windows** | A first version has been sent to the Store. The helper opens Notepad and writes "¡Olé, señor!" from a phone and from a Mac |
 | 5 | **Attack it** | See section 14 |
 | 6 | **Look, with UI UX Pro Max** (done early, right after step 2) | Five people who aren't technical get help without instructions |
-| 7 | **Beta** | Page online, connector in the Store and in winget, README with a 15-second film. Our own measurements for the comparison are published |
-| 8 | **Mac and Linux** | The same tests as on Windows |
+| 7 | **The connector everywhere** | One program for Windows, Mac and Linux that passes the same tests on all three, with its own small window in our colours and in three languages. It says who can click, and has a large "Stop" |
+| 8 | **Launch** | Page online, connector in the Store and in winget, README with a 15-second film. Our own measurements for the comparison are published |
 
 Steps 2 and 3 are useful without the connector, so they can go online first.
 
@@ -370,7 +370,7 @@ Steps 2 and 3 are useful without the connector, so they can go online first.
 
 ## 16. Launch
 
-Blood is new and people are curious, so the first good programs in it get attention. That lasts weeks, not months: see-only and the Windows connector come first, everything else can wait.
+Blood is new and people are curious, so the first good programs in it get attention. That lasts weeks, not months: so see-only and the Windows connector are built first. Mac and Linux follow before the launch, as the author wants all three from the first day.
 
 - **The line:** "One link. One megabyte. No strangers." Only if step 0 confirms the megabyte.
 - **One sentence:** "Help someone with their computer. Nothing to install to see, a tiny Blood program to click, post-quantum in between."
