@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { after, afterEach, before, test } from "node:test";
 import { serve } from "./server.mjs";
-import { flowing, isFirefox, known, launch, meet, person, PHONE, ring, share, spy, stage, traffic, until } from "./browser.mjs";
+import { flowing, isFirefox, known, launch, leave, meet, person, PHONE, ring, share, spy, stage, traffic, until } from "./browser.mjs";
 
 let server, browser;
 const pages = [];
@@ -15,7 +15,7 @@ before(async () => {
   browser = await launch();
   console.log(`# ${browser.browserType().name()} ${browser.version()}`);
 });
-afterEach(() => Promise.all(pages.splice(0).map((page) => page.context().close())));
+afterEach(() => Promise.all(pages.splice(0).map(leave)));
 after(async () => {
   await browser.close();
   await server.stop();

@@ -15,7 +15,7 @@ import { fileURLToPath } from "node:url";
 import { findChromium } from "./browser.mjs";
 
 const PORT = 8787;
-export const ORIGIN = `http://203.0.113.10:${PORT}`;
+export const ORIGIN = `https://203.0.113.10:${PORT}`;
 export const STUN = "stun:203.0.113.10:3478";
 export const TURN = { address: "turn:203.0.113.10:3478?transport=udp", user: "cat", password: "nap" };
 
@@ -103,7 +103,7 @@ export async function build({ strict = false } = {}) {
       const starter = join(mkdtempSync(join(tmpdir(), "bloodviewer-")), "chrome");
       writeFileSync(starter, `#!/bin/sh\nexec ip netns exec bv-${space} ${findChromium()} "$@"\n`);
       chmodSync(starter, 0o755);
-      return { executablePath: starter, args: ["--no-proxy-server", `--unsafely-treat-insecure-origin-as-secure=${ORIGIN}`] };
+      return { executablePath: starter, args: ["--no-proxy-server", "--ignore-certificate-errors"] };
     },
     /** Person A walks out of the house: the Wi-Fi is gone, the phone uses mobile data. */
     leaveWifi: () => inside("a", "ip", "link", "set", "wlan0", "down"),

@@ -58,6 +58,12 @@ export async function person(browser, url, { size = COMPUTER, before = spy, loca
   return page;
 }
 
+/** Firefox can't clean up after a person whose small window is still open. */
+export async function leave(page) {
+  await page.evaluate(() => window.documentPictureInPicture?.window?.close()).catch(() => {});
+  await page.context().close();
+}
+
 export const stage = (page) => page.evaluate(() => document.body.dataset.stage);
 export const until = (page, name, timeout = 20_000) =>
   page

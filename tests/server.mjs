@@ -8,12 +8,14 @@ import { fileURLToPath } from "node:url";
 
 const at = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
 
-export async function serve({ host = "127.0.0.1", port = 0, tls = "TLSv1.3", vars = {} } = {}) {
+export async function serve({ host = "127.0.0.1", port = 0, tls = "TLSv1.3", vars = {}, https } = {}) {
   const both = { compatibilityDate: "2026-12-01", modulesRoot: at(".") };
   const options = convertV4MiniflareOptions({
     host,
     port,
     cf: { tlsVersion: tls },
+    // A key and a certificate, for browsers that insist on a secure address.
+    ...(https && { https: true, httpsKey: https.key, httpsCert: https.certificate }),
     workers: [
       {
         ...both,

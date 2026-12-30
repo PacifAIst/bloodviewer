@@ -5,7 +5,7 @@
 // Wi-Fi and mobile data, like a phone. The person (b) sits at home.
 import assert from "node:assert/strict";
 import { after, afterEach, before, describe, test } from "node:test";
-import { flowing, launch, person, ring, spy, stage, traffic, until } from "./browser.mjs";
+import { flowing, launch, leave, person, ring, spy, stage, traffic, until } from "./browser.mjs";
 import { build, ORIGIN, possible, STUN, TURN } from "./lab.mjs";
 
 /** The lab has a STUN server of its own. */
@@ -70,7 +70,7 @@ for (const strict of [false, true]) {
         return launch(args, executablePath);
       }));
     });
-    afterEach(() => Promise.all((pages ?? []).map((page) => page.context().close())));
+    afterEach(() => Promise.all((pages ?? []).map(leave)));
     after(async () => {
       await Promise.all(homes.map((home) => home.close()));
       lab.stop();
