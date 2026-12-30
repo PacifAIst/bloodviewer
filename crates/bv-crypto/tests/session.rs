@@ -605,6 +605,16 @@ fn each_side_accepts_only_one_try_per_round() {
 // Frames.
 
 #[test]
+fn a_last_message_of_another_round_is_refused() {
+    let (mut helper, _, mut rng) = pair();
+    for number in [0_u32, 1, 5, u32::MAX] {
+        let done = [&[4], number.to_le_bytes().as_slice()].concat();
+        let refused = helper.receive(0, &done, &mut rng).map(|_| ());
+        assert_eq!(refused, Err(Error::OutOfOrder), "{number}");
+    }
+}
+
+#[test]
 fn changed_repeated_and_misdirected_frames_are_refused() {
     let (mut helper, mut person, _) = trusted();
     let frame = sealed(&mut person, 0, Screen, b"a picture of a cat");

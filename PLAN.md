@@ -333,7 +333,7 @@ Steps 2 and 3 are useful without the connector, so they can go online first.
 
 **What step 1 has shown**
 
-- 43 tests, a recorded session that a second program in Python recomputes, and a tool that breaks the code in 361 small ways, one at a time. Our tests have to notice each one that can matter.
+- 44 tests, a recorded session that a second program in Python recomputes, and a tool that breaks the code in 361 small ways, one at a time. Our tests have to notice each one that can matter.
 - That tool found holes in the tests, not in the encryption. They are closed.
 - The person's page never shows the code, only asks for it. Otherwise people would copy it instead of listening.
 
