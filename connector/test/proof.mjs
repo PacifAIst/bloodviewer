@@ -102,9 +102,15 @@ try {
   await sleep(1000);
   const quiet = net.connect(47816, "127.0.0.1", () => quiet.write(request("https://bloodviewer.pages.dev", "127.0.0.1:47816")));
   quiet.on("error", () => {});
-  press(YES);
+  let heard = "";
+  quiet.on("data", (d) => { heard += d.toString("latin1"); });
+  quiet.on("close", () => { heard += " [closed]"; });
+  must(press(YES) === "pressed", "The person is asked again");
   const since = Date.now();
-  must((await within(app.ended, 15000)) === 0, `After ${((Date.now() - since) / 1000).toFixed(0)} seconds of silence, the connector ends`);
+  const end = await within(app.ended, 40000);
+  const seconds = (Date.now() - since) / 1000;
+  say(`Silence: ended with ${end} after ${seconds.toFixed(1)} s. Heard: ${JSON.stringify(heard)}`);
+  must(end === 0 && seconds < 13, "After 10 seconds of silence, the connector ends");
 } finally {
   await browser.close();
   server.close();
