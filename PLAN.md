@@ -3,7 +3,7 @@
 
 # BloodViewer: build plan
 
-**Status, 30 December 2026: plan only. Nothing is built yet.**
+**Status, 30 December 2026: step 0 is done. A connector written in Blood moves the mouse of a real Windows when a page in Edge asks for it. It is 443 KB. Everything else is still a plan.**
 
 Remote help for people who have never done it before. Open a link, press "Share my screen", and the person you trust can see it. If they need to click for you, one tiny program written in [Blood](https://github.com/anomalyco/blood) lets them. Everything is encrypted from device to device with post-quantum keys.
 
@@ -120,7 +120,7 @@ One program, one job, about 1,000 lines. Few enough to read in an evening.
 
 - Version and SHA-256 of the compiler are pinned. We upgrade on purpose, never automatically.
 - Built for old PCs as well (`BLOOD_CPU=generic`). Otherwise it needs a processor from about 2013 or newer.
-- If Blood fails step 0, the same 1,000 lines can be written in Rust. Nothing else in this plan changes.
+- If Blood lets us down later, the same 1,000 lines can be written in Rust. Nothing else in this plan changes.
 
 ### How it talks to the page
 
@@ -234,22 +234,22 @@ Its generator chose, for this product, the style **Dark Mode (OLED)** with **Jet
 
 Limits that the build checks. If one is broken, the build fails.
 
-| | Limit |
-|---|---|
-| Page, first load, compressed | 500 KB |
-| Connector for Windows | 1 MB |
-| Connector, memory | 15 MB |
-| Connector, processor when nobody moves the mouse | about 0% |
-| From link to first picture, on a normal line | 5 s |
-| Click to visible result, same network | 100 ms |
+| | Limit | Measured in step 0 |
+|---|---|---|
+| Page, first load, compressed | 500 KB | |
+| Connector for Windows | 1 MB | **443 KB**, 224 KB as a zip |
+| Connector, memory | 15 MB | 13.4 MB, of which 3.4 MB are its own |
+| Connector, processor when nobody moves the mouse | about 0% | |
+| From link to first picture, on a normal line | 5 s | |
+| Click to visible result, same network | 100 ms | |
 
-These are goals. Step 0 measures the connector, and we correct the table if a number turns out to be impossible.
+The connector of step 0 can only move the pointer. Buttons, keys, several screens and its own window will make it larger, so 1 MB stays the limit. The numbers come from Windows Server 2025 at GitHub.
 
 **The comparison is our advertisement, so it has to be right.** Sizes of Windows downloads, as other websites reported them in 2026:
 
 | Program | Download |
 |---|---|
-| **BloodViewer connector** | **1 MB or less (goal)** |
+| **BloodViewer connector** | **0.44 MB in step 0, 1 MB or less when finished (goal)** |
 | AnyDesk | 5 to 8 MB |
 | RustDesk | 13 to 23 MB |
 | TeamViewer | 85 to 111 MB |
@@ -310,7 +310,7 @@ Plus VAT. **Only helpers count.** The people who are helped are always free, and
 
 | Step | Build | Done when |
 |---|---|---|
-| 0 | **Proof of Blood** | GitHub Actions builds a connector on Windows that moves the pointer when a test page tells it to. Size and memory are known. If not: stop, and decide about Rust |
+| 0 | **Proof of Blood** | **Done, 30 December 2026.** GitHub Actions builds a connector on Windows that moves the pointer when a test page tells it to. Size and memory are known |
 | 1 | **Encryption** | All tests of Tailzap pass with the new labels, and the Python program recomputes a recorded session |
 | 2 | **See only** | Two computers on different networks share a screen, and a phone can watch. Works in the newest Chrome, Edge and Firefox, and in Chrome 141 |
 | 3 | **Scam question, typed code, Stop** | Without the right code nothing is shown. A program in between is always noticed |
@@ -321,6 +321,17 @@ Plus VAT. **Only helpers count.** The people who are helped are always free, and
 | 8 | **Mac and Linux** | The same tests as on Windows |
 
 Steps 2 and 3 are useful without the connector, so they can go online first.
+
+**What step 0 has shown**
+
+- Blood 0.0.28 is good enough for this job. It refused one unsafe use of memory in our code, and nothing in it had to be worked around.
+- Every change is tested on a real Windows with a real Edge: strangers are refused, "No" and a page that leaves end it, 10 seconds of silence end it, and an unknown message ends it.
+
+**What step 0 has left for step 4**
+
+- The question is still a plain Windows message box. It stays open when the page has already gone. A late "Yes" does nothing, but our own window has to close by itself.
+- The permission that browsers ask for (section 6) didn't appear, because the test page came from the same PC. It has to be tested with the page online.
+- Windows 10 and 11 on real PCs, and Unhand.
 
 ## 14. How it is checked
 
