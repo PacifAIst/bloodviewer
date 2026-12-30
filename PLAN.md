@@ -3,7 +3,7 @@
 
 # BloodViewer: build plan
 
-**Status, 30 December 2026: step 0 is done. A connector written in Blood moves the mouse of a real Windows when a page in Edge asks for it. It is 443 KB. Everything else is still a plan.**
+**Status, 30 December 2026: step 0 is done. A connector written in Blood moves the mouse of a real Windows when a page in Edge asks for it. It is 443 KB. Step 1 is done as well: the encryption has its own labels, a typed code, and a second implementation that gets the same bytes. Everything else is still a plan.**
 
 Remote help for people who have never done it before. Open a link, press "Share my screen", and the person you trust can see it. If they need to click for you, one tiny program written in [Blood](https://github.com/anomalyco/blood) lets them. Everything is encrypted from device to device with post-quantum keys.
 
@@ -80,16 +80,17 @@ New labels matter: a key of one product must never mean anything in the other. T
 
 ## 4. Post-quantum safety
 
-The protocol is Tailzap's, described byte by byte in its [PROTOCOL.md](https://github.com/PacifAIst/tailzap/blob/main/docs/PROTOCOL.md).
+The protocol comes from Tailzap. [docs/PROTOCOL.md](docs/PROTOCOL.md) describes every byte of it, and what is different.
 
 - **Keys:** X25519 *and* ML-KEM-1024. An attacker has to break both.
 - **Rotation:** new keys every 2 minutes. After 3 minutes without new ones, sending stops.
 - **No weaker mode.** If the post-quantum layer isn't there, there is no session.
 - **Two layers:** the browser's own DTLS stays underneath ours.
 - **Screen, voice, clicks and keys** all go through it. The room and any TURN server see only sealed data.
+- **Three rules are kept where the keys are,** so that no mistake in the page can break them: the screen only goes to the helper and control only to the person, nothing of the person is shown or obeyed before the right code, and one link sees 8 handshakes at most.
 - **The connector has no cryptography.** It talks only to the page on the same PC. Blood's cryptography is unaudited, so we don't use it for any secret.
 
-Encryption doesn't slow anything down: compiled natively on one 2.1 GHz server core, Tailzap's code did a whole key round in 0.34 ms and sealed 3 Gbit/s in network-size pieces. In the browser it runs as WebAssembly, which is slower and still has to be measured.
+Encryption doesn't slow anything down: compiled natively on one 2.1 GHz server core, Tailzap's code did a whole key round in 0.34 ms and sealed 3 Gbit/s in network-size pieces. In the browser it runs as WebAssembly. Measured in Node.js on a fast server: a key round takes 1.4 ms, a click less than 0.001 ms, and a picture at 8 Mbit/s and 60 per second 0.08 ms, to seal and open. A picture has 16.7 ms, so even a much slower PC has plenty left. It adds about 130 KB to the page.
 
 **What we may say:** "post-quantum encryption, with no weaker fallback". **What we may not say:** "unbreakable", "audited" or "the first". Nobody outside the project has reviewed it.
 
@@ -311,7 +312,7 @@ Plus VAT. **Only helpers count.** The people who are helped are always free, and
 | Step | Build | Done when |
 |---|---|---|
 | 0 | **Proof of Blood** | **Done, 30 December 2026.** GitHub Actions builds a connector on Windows that moves the pointer when a test page tells it to. Size and memory are known |
-| 1 | **Encryption** | All tests of Tailzap pass with the new labels, and the Python program recomputes a recorded session |
+| 1 | **Encryption** | **Done, 30 December 2026.** All tests of Tailzap pass with the new labels, and the Python program recomputes a recorded session |
 | 2 | **See only** | Two computers on different networks share a screen, and a phone can watch. Works in the newest Chrome, Edge and Firefox, and in Chrome 141 |
 | 3 | **Scam question, typed code, Stop** | Without the right code nothing is shown. A program in between is always noticed |
 | 4 | **Control on Windows** | A first version has been sent to the Store. The helper opens Notepad and writes "¡Olé, señor!" from a phone and from a Mac |
@@ -326,6 +327,12 @@ Steps 2 and 3 are useful without the connector, so they can go online first.
 
 - Blood 0.0.28 is good enough for this job. It refused one unsafe use of memory in our code, and nothing in it had to be worked around.
 - Every change is tested on a real Windows with a real Edge: strangers are refused, "No" and a page that leaves end it, 10 seconds of silence end it, and an unknown message ends it.
+
+**What step 1 has shown**
+
+- 40 tests, a recorded session that a second program in Python recomputes, and a tool that breaks the code in 361 small ways, one at a time. Our tests have to notice each one that can matter.
+- That tool found holes in the tests, not in the encryption. They are closed.
+- The person's page never shows the code, only asks for it. Otherwise people would copy it instead of listening.
 
 **What step 0 has left for step 4**
 

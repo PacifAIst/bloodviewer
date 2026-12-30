@@ -276,6 +276,8 @@ fn the_person_has_to_hear_the_code() {
         ("12345", "too short"),
         ("1234567", "too long"),
         ("12a456", "a letter"),
+        ("12a3456", "a letter between six digits"),
+        ("123.456", "a point"),
         ("99999999999999999999999999", "far too long"),
         ("+12345", "a sign"),
     ] {
@@ -765,6 +767,21 @@ fn after_the_first_round_the_link_is_no_longer_enough() {
     let again = helper.seal_signal(b"restart", &mut rng).unwrap();
     assert!(person.open_signal(0, &again).is_ok());
     assert_eq!(person.open_signal(0, &again), Err(Error::Replayed));
+}
+
+#[test]
+fn letters_have_a_smallest_size() {
+    let (mut helper, mut person, mut rng) = pair();
+    let empty = helper.seal_signal(b"", &mut rng).unwrap();
+    assert_eq!(empty.len(), 24 + 4 + 16);
+    for short in 0..empty.len() {
+        assert_eq!(
+            person.open_signal(0, &empty[..short]),
+            Err(Error::Malformed),
+            "{short} bytes"
+        );
+    }
+    assert_eq!(person.open_signal(0, &empty).unwrap(), b"");
 }
 
 #[test]
