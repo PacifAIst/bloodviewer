@@ -268,7 +268,9 @@ async function fromCall(what, { address, state, message } = {}) {
       if (state === "failed") failed = true;
       break;
     case "closed":
-      if (hasKey) over("left");
+      // Firefox also closes the channel when it gives up looking for a way.
+      if (connecting !== null) return over("blocked");
+      if (hasKey) over(lost === null ? "left" : "lost");
   }
 }
 

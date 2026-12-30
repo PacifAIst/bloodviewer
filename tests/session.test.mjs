@@ -211,7 +211,10 @@ test("a phone can't share its screen, and says so", async () => {
   await until(helper, "link");
   const phone = await open(await helper.inputValue("#link"), {
     size: PHONE,
-    before: () => delete MediaDevices.prototype.getDisplayMedia,
+    before: () => {
+      delete MediaDevices.prototype.getDisplayMedia;
+      delete navigator.mediaDevices.getDisplayMedia;
+    },
   });
   await until(phone, "phone");
   assert.equal(await phone.textContent("section:not([hidden]) h1"), "Open this link on the computer");
