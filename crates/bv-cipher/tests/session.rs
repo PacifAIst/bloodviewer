@@ -227,6 +227,36 @@ fn details_of(number: u32, text: &str) -> Report {
 }
 
 #[test]
+fn control_goes_one_way_and_only_after_the_code() {
+    let click = || Order::Control(vec![2, 0, 1]);
+    let mut pair = Pair::connected();
+    let code = pair.code();
+    pair.news = [Vec::new(), Vec::new()];
+    pair.order(0, HELPER, click());
+    assert_eq!(pair.news, [Vec::new(), Vec::new()], "before the code");
+    pair.order(0, PERSON, Order::Typed(code));
+    pair.news = [Vec::new(), Vec::new()];
+    pair.order(0, HELPER, click());
+    assert_eq!(pair.news[PERSON], [Report::Control(vec![2, 0, 1])]);
+    pair.order(0, PERSON, click());
+    assert!(
+        pair.news[HELPER].is_empty(),
+        "the person can't control the helper"
+    );
+
+    pair.news = [Vec::new(), Vec::new()];
+    pair.order(0, PERSON, Order::Hide(true));
+    pair.order(0, HELPER, click());
+    assert!(
+        pair.news[PERSON].is_empty(),
+        "nobody clicks on a hidden screen"
+    );
+    pair.order(0, PERSON, Order::Hide(false));
+    pair.order(0, HELPER, click());
+    assert_eq!(pair.news[PERSON], [Report::Control(vec![2, 0, 1])]);
+}
+
+#[test]
 fn a_hidden_screen_stays_hidden() {
     let mut pair = Pair::trusted();
     assert!(pair.frame(0, PERSON, Stream::Screen, b"frame").is_some());

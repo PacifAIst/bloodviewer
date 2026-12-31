@@ -67,10 +67,27 @@ jobs:
       - if: matrix.browser == 'edge'
         run: CHANNEL=msedge npm run sessions
 
+  # The page together with the real program, on a real Windows screen.
+  together:
+    needs: build
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with: { name: page, path: dist }
+      - uses: ./.github/actions/program
+      - run: npm ci && npm run together
+        shell: bash
+        working-directory: tests
+        env:
+          PROGRAM: ${{ runner.temp }}\bloodviewer.exe
+
   # What has passed goes into the branch "ready", which holds nothing but the finished page. Cloudflare takes it from
   # there, so no password of Cloudflare is needed here.
   ready:
-    needs: sessions
+    needs: [sessions, together]
     if: github.repository == 'PacifAIst/bloodviewer' && github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5

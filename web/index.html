@@ -4,7 +4,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#0a0a0b">
 <title>BloodViewer – remote help with one link</title>
@@ -34,6 +34,8 @@
   <symbol id="play" viewBox="0 0 24 24"><path d="M7 4.5v15L19.5 12Z" fill="currentColor"/></symbol>
   <symbol id="people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 20.5c0-4 3-6.5 7-6.5s7 2.5 7 6.5M16 4.5a4 4 0 0 1 0 7M18.5 14.5c2 .9 3.5 2.9 3.5 6"/></symbol>
   <symbol id="call" viewBox="0 0 24 24"><path d="M5 3h4l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2Z"/></symbol>
+  <symbol id="pointer" viewBox="0 0 24 24"><path d="M5 3v15l4-4 2.5 6 3-1.3L12 13h6Z"/></symbol>
+  <symbol id="keyboard" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10v.1M10 10v.1M14 10v.1M18 10v.1M7.5 14.2h9"/></symbol>
   <symbol id="heart" viewBox="0 0 24 24"><path d="M12 20.5 4.2 12.8a5 5 0 0 1 7.1-7.1l.7.7.7-.7a5 5 0 0 1 7.1 7.1Z"/></symbol>
   <symbol id="code-icon" viewBox="0 0 24 24"><path d="m8 7-5 5 5 5M16 7l5 5-5 5"/></symbol>
 </svg>
@@ -185,6 +187,28 @@
       <button class="main" data-do="stop"><svg aria-hidden="true"><use href="#halt"/></svg><span>Stop sharing</span></button>
       <button data-do="pause" class="big"><svg aria-hidden="true"><use href="#pause" class="pause-icon"/></svg><span class="pause-word">Pause</span></button>
     </div>
+    <div id="clicks">
+      <button data-do="allow" data-when="off"><svg aria-hidden="true"><use href="#pointer"/></svg><span>Let them click and type</span></button>
+      <div class="box" data-when="asked" hidden>
+        <svg aria-hidden="true"><use href="#pointer"/></svg>
+        <div><h2>Your helper asks to click and type</h2>
+        <p>Say yes only if you know what they want to do. You can take it back at any moment.</p>
+        <div class="row"><button class="main" data-do="allow"><span>Yes, let them</span></button><button data-do="refuse"><span>No</span></button></div></div>
+      </div>
+      <div class="box" data-when="looking found" hidden>
+        <svg aria-hidden="true"><use href="#pointer"/></svg>
+        <div><h2>Open the small program BloodViewer</h2>
+        <ol class="ways">
+          <li><span>If your browser asks whether this page may reach other programs, press “Allow”.</span></li>
+          <li><span>Open “BloodViewer” on this computer.</span></li>
+          <li><span>Press “Yes” in its window.</span></li>
+        </ol>
+        <p class="status busy" id="clicks-status" role="status"></p>
+        <p class="less">It isn’t in the Microsoft Store yet, so only testers have it.</p>
+        <button data-do="refuse"><span>Cancel</span></button></div>
+      </div>
+      <button data-do="refuse" data-when="on" hidden><svg aria-hidden="true"><use href="#pointer"/></svg><span>Only let them look</span></button>
+    </div>
     <p class="hint"><svg aria-hidden="true"><use href="#lock"/></svg><span>Pause before you open your bank or type a password.</span></p>
     <p class="hint" id="small-hint" hidden><svg aria-hidden="true"><use href="#sheets"/></svg><span>The small window stays on top of everything. If you close it, sharing pauses.</span></p>
     <button data-do="talk" class="talk"><svg aria-hidden="true"><use href="#mic"/></svg><span>Talk</span></button>
@@ -192,10 +216,29 @@
   </section>
 
   <section data-for="watch" id="watch">
-    <div id="view"><video id="screen" autoplay playsinline muted></video></div>
     <p class="status" id="watch-status" role="status"></p>
+    <div id="there">
+    <div id="view"><video id="screen" autoplay playsinline muted></video></div>
+    <textarea id="field" aria-label="BloodViewer" tabindex="-1" rows="1" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"></textarea>
+    <div id="keys">
+      <button data-do="keyboard" id="keyboard-button"><svg aria-hidden="true"><use href="#keyboard"/></svg><span>Keyboard</span></button>
+      <button data-key="Escape">Esc</button>
+      <button data-key="Tab">Tab</button>
+      <button data-key="Control">Ctrl</button>
+      <button data-key="Alt">Alt</button>
+      <button data-key="Meta">Win</button>
+      <button data-key="Delete">Del</button>
+      <button data-key="ArrowLeft">←</button>
+      <button data-key="ArrowUp">↑</button>
+      <button data-key="ArrowDown">↓</button>
+      <button data-key="ArrowRight">→</button>
+      <button data-do="other-screen" id="other-screen" hidden><svg aria-hidden="true"><use href="#desktop"/></svg><span>Other screen</span></button>
+    </div>
+    </div>
     <div class="bar">
       <p class="live" id="route"></p>
+      <button data-do="may-i" id="may-i" hidden><svg aria-hidden="true"><use href="#pointer"/></svg><span id="may-i-word">Click for them</span></button>
+      <button data-do="enough" id="enough" aria-keyshortcuts="Control+F6"><svg aria-hidden="true"><use href="#pointer"/></svg><span>Only look</span></button>
       <button data-do="talk" class="talk"><svg aria-hidden="true"><use href="#mic"/></svg><span>Talk</span></button>
       <button data-do="zoom" id="zoom-button"><svg aria-hidden="true"><use href="#zoom"/></svg><span id="zoom-word">Zoom in</span></button>
       <button data-do="full" id="full"><svg aria-hidden="true"><use href="#bigger"/></svg><span>Full screen</span></button>
@@ -233,6 +276,7 @@
   <div class="row">
     <button class="main" data-do="stop"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="5.5" y="5.5" width="13" height="13" rx="2" fill="currentColor"/></svg><span>Stop</span></button>
     <button data-do="pause"><svg aria-hidden="true" viewBox="0 0 24 24"><path class="when-on" d="M8.5 5.5v13M15.5 5.5v13" stroke-width="4"/><path class="when-paused" d="M7 4.5v15L19.5 12Z" fill="currentColor"/></svg><span class="pause-word">Pause</span></button>
+    <button data-do="front" class="when-asked"><span>Answer</span></button>
   </div>
 </template>
 

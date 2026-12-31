@@ -250,6 +250,73 @@ const WORDS = {
     "BloodViewer 绝不会在没有加密的情况下工作，而这个浏览器不支持。请更新浏览器，或使用新版的 Chrome、Edge、Firefox 或 Safari。",
   ],
 
+  // Clicking and typing: the person's side
+  "Let them click and type": ["Dejarle hacer clic y escribir", "允许对方点击和输入"],
+  "Only let them look": ["Dejarle solo mirar", "只让对方看"],
+  "Your helper asks something": ["Quien te ayuda pide algo", "帮助你的人有请求"],
+  "Your helper asks to click and type": ["Quien te ayuda pide hacer clic y escribir", "帮助你的人想点击和输入"],
+  "Say yes only if you know what they want to do. You can take it back at any moment.": [
+    "Di que sí solo si sabes lo que quiere hacer. Puedes quitárselo en cualquier momento.",
+    "只有清楚对方要做什么时才同意。你随时可以收回。",
+  ],
+  "Yes, let them": ["Sí, dejarle", "同意"],
+  No: ["No", "不同意"],
+  Answer: ["Responder", "回答"],
+  "Open the small program BloodViewer": ["Abre el pequeño programa BloodViewer", "打开小程序 BloodViewer"],
+  "If your browser asks whether this page may reach other programs, press “Allow”.": [
+    "Si tu navegador pregunta si esta página puede acceder a otros programas, pulsa «Permitir».",
+    "如果浏览器询问是否允许此页面访问其他程序，请按“允许”。",
+  ],
+  "Open “BloodViewer” on this computer.": ["Abre «BloodViewer» en este ordenador.", "在这台电脑上打开“BloodViewer”。"],
+  "Press “Yes” in its window.": ["Pulsa «Sí» en su ventana.", "在它的窗口中按“是”。"],
+  "Looking for the program…": ["Buscando el programa…", "正在寻找程序…"],
+  "The program is open. Press “Yes” in its window.": ["El programa está abierto. Pulsa «Sí» en su ventana.", "程序已打开。请在它的窗口中按“是”。"],
+  "Your browser doesn’t let this page reach the program. Press the symbol next to the address, and allow it there.": [
+    "Tu navegador no deja que esta página llegue al programa. Pulsa el símbolo que hay junto a la dirección y permítelo ahí.",
+    "浏览器不允许此页面访问该程序。请按地址旁边的图标，在那里允许。",
+  ],
+  "It isn’t in the Microsoft Store yet, so only testers have it.": [
+    "Todavía no está en Microsoft Store, así que solo lo tiene quien hace pruebas.",
+    "它还没有在 Microsoft Store 上架，目前只有测试人员有。",
+  ],
+  "Your helper can click and type": ["Quien te ayuda puede hacer clic y escribir", "帮助你的人可以点击和输入"],
+  "Move your mouse whenever you want: yours always comes first.": [
+    "Mueve tu ratón cuando quieras: el tuyo siempre manda.",
+    "你随时可以移动鼠标，你的操作始终优先。",
+  ],
+  "To let them click, share your entire screen. Stop, and ask for a new link.": [
+    "Para que pueda hacer clic, comparte la pantalla completa. Detén esto y pide un enlace nuevo.",
+    "要让对方点击，需要共享整个屏幕。请停止，并要一个新的链接。",
+  ],
+  "The program has ended. Your helper can only look now.": [
+    "El programa se ha cerrado. Quien te ayuda ya solo puede mirar.",
+    "程序已关闭。帮助你的人现在只能看。",
+  ],
+
+  // Clicking and typing: the helper's side
+  "Click for them": ["Hacer clic yo", "替对方点击"],
+  Asked: ["Pedido", "已请求"],
+  "Only look": ["Solo mirar", "只看"],
+  Keyboard: ["Teclado", "键盘"],
+  "Other screen": ["Otra pantalla", "另一个屏幕"],
+  "Asked. They have to say yes on their computer.": ["Pedido. Tiene que decir que sí en su ordenador.", "已请求。对方需要在电脑上同意。"],
+  "You can click and type now.": ["Ya puedes hacer clic y escribir.", "现在你可以点击和输入了。"],
+  "Tap to click. Hold for the other mouse button. Two fingers scroll.": [
+    "Toca para hacer clic. Mantén el dedo para el botón derecho. Con dos dedos te desplazas.",
+    "轻点为单击，长按为鼠标右键，双指滚动。",
+  ],
+  "You can only look now.": ["Ahora solo puedes mirar.", "现在你只能看。"],
+  "They would rather click themselves.": ["Prefiere hacer clic por su cuenta.", "对方想自己点击。"],
+  "They share only one window. To click, you need to see their entire screen.": [
+    "Solo comparte una ventana. Para hacer clic tienes que ver toda su pantalla.",
+    "对方只共享了一个窗口。要点击，需要看到整个屏幕。",
+  ],
+  "They are using the mouse. Wait a moment.": ["Está usando el ratón. Espera un momento.", "对方正在使用鼠标，请稍等。"],
+  "Windows protects this window. Only they can click there.": [
+    "Windows protege esta ventana. Solo puede hacer clic la otra persona.",
+    "Windows 保护了这个窗口，只有对方能点击。",
+  ],
+
   // Settings of the connection
   "Most people need nothing here. If two networks don’t let you connect, a TURN server passes everything on. It can’t read any of it. One of you is enough to have one.": [
     "La mayoría no necesita nada de esto. Si las dos redes no os dejan conectar, un servidor TURN lo transmite todo sin poder leer nada. Basta con que uno de los dos tenga uno.",
@@ -314,7 +381,7 @@ export function put(target, english, ...values) {
 }
 
 /** Names that are the same everywhere. */
-const NAMES = ["BloodViewer"];
+const NAMES = ["BloodViewer", "Esc", "Tab", "Ctrl", "Alt", "Win", "Del", "←", "↑", "↓", "→"];
 
 /** Takes over the English words that are written in a piece of index.html. */
 export function adopt(piece) {

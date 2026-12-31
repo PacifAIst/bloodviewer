@@ -4,7 +4,7 @@
 use bv_crypto::{
     Entropy, Error, Invitation, LinkError, LinkSecret, Reply, Role, Session, Stream, Timers,
 };
-use zeroize::Zeroizing;
+use zeroize::{Zeroize as _, Zeroizing};
 
 use crate::letter::Letter;
 use crate::talk::{Checked, Order, Refusal, Report};
@@ -12,6 +12,7 @@ use crate::talk::{Checked, Order, Refusal, Report};
 /// The first byte of a message in the session's own channel.
 const ROUND: u8 = 0;
 const SAID: u8 = 1;
+const CONTROL: u8 = 2;
 
 /// The link, the keys of one session, and what happens with them.
 #[derive(Debug, Default)]
@@ -217,11 +218,25 @@ impl Call {
                     self.session.open(now, Stream::Data, &mut said)?;
                     Ok(vec![Report::Said(said)])
                 }
+                Some((&CONTROL, sealed)) => {
+                    let mut wish = sealed.to_vec();
+                    self.session.open(now, Stream::Control, &mut wish)?;
+                    // Whoever hides the screen doesn't want anybody to click in the dark either.
+                    if self.hidden {
+                        wish.zeroize();
+                        return Ok(Vec::new());
+                    }
+                    Ok(vec![Report::Control(wish)])
+                }
                 _ => Err(Error::Malformed),
             },
             Order::Say(mut said) => {
                 self.session.seal(now, Stream::Data, 0, &mut said)?;
                 Ok(vec![to_channel(SAID, said)])
+            }
+            Order::Control(mut wish) => {
+                self.session.seal(now, Stream::Control, 0, &mut wish)?;
+                Ok(vec![to_channel(CONTROL, wish)])
             }
             Order::Hide(hide) => {
                 self.hidden = hide;

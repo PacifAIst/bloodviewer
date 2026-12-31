@@ -42,6 +42,8 @@ pub enum Order {
     End,
     /// Person: from now on, no picture of the screen may leave (true), or it may again (false).
     Hide(bool),
+    /// Helper: a movement, a click or a key for the other computer.
+    Control(Vec<u8>),
 }
 
 /// From the cipher to the page.
@@ -91,6 +93,9 @@ pub enum Report {
     Said(Vec<u8>),
     /// The session is over, and all keys are gone.
     Refused(Refusal),
+    /// Person: a movement, a click or a key from the helper. It never comes before the right code, nor
+    /// while the screen is hidden.
+    Control(Vec<u8>),
     /// One second has passed. Browsers slow down the timers of pages in the background, but not
     /// those of workers.
     Second,
@@ -137,6 +142,7 @@ impl Order {
             Self::Typed(text) => pack(9, &[text.as_bytes()]),
             Self::End => pack(10, &[]),
             Self::Hide(hide) => pack(11, &[&[u8::from(*hide)]]),
+            Self::Control(message) => pack(12, &[message]),
         }
     }
 
@@ -168,6 +174,7 @@ impl Order {
             9 => Self::Typed(one_text(message)?),
             10 => nothing(message).map(|()| Self::End)?,
             11 => Self::Hide(flag(&one_part(message)?)?),
+            12 => Self::Control(one_part(message)?),
             _ => return None,
         })
     }
@@ -207,6 +214,7 @@ impl Report {
             Self::Said(message) => pack(10, &[message]),
             Self::Refused(why) => pack(11, &[&[*why as u8]]),
             Self::Second => pack(12, &[]),
+            Self::Control(message) => pack(13, &[message]),
         }
     }
 }
@@ -244,6 +252,7 @@ mod tests {
             Order::End,
             Order::Hide(true),
             Order::Hide(false),
+            Order::Control(vec![1, 2, 3]),
         ] {
             assert_eq!(Order::unpack(&order.pack()), Some(order));
         }
@@ -300,6 +309,7 @@ mod tests {
             assert_eq!(bytes(Report::Refused(why)), [11, 1, 0, 0, 0, byte]);
         }
         assert_eq!(bytes(Report::Second), [12]);
+        assert_eq!(bytes(Report::Control(vec![7])), [13, 1, 0, 0, 0, 7]);
     }
 
     proptest! {

@@ -6,6 +6,8 @@
 //
 // This file asks and shows. The rules about who may see what, and when, are kept with the keys: crates/bv-crypto.
 import { Call } from "./call.js";
+import { Connector, forbidden, onWindows } from "./connector.js";
+import { Control, touches } from "./control.js";
 import { Keys } from "./keys.js";
 import * as languages from "./languages.js";
 import { put, t } from "./languages.js";
@@ -26,6 +28,21 @@ const TRIES = 3;
 const TRUSTED = 1;
 const PAUSED = 2;
 const BACK = 3;
+/** The helper may click, may not any more, or never could. */
+const CLICK = 4;
+const LOOK = 5;
+const NO = 6;
+/** The person uses the mouse, has finished, or a window lets nobody click in it but the person. */
+const RESTING = 7;
+const FREE = 8;
+const BLOCKED = 9;
+/** Short messages to the person: may I click, I don't need it any more, and I see another screen. */
+const MAY_I = 10;
+const ENOUGH = 11;
+const OTHER_SCREEN = 12;
+
+/** How long a tip stays on top of the other screen. */
+const TIP_MS = 8_000;
 
 /** Where the link waits in case somebody loads the page again. Gone as soon as there are keys. */
 const PLACE = "link";
@@ -56,6 +73,14 @@ let trusted = false;
 let left = 0;
 /** Whether the screen is hidden for a while, on both sides. */
 let paused = false;
+/** Whether the helper can click and type: "off", "asked", "looking", "found" or "on". The same on both sides. */
+let clicks = "off";
+/** Person: the way to the program that moves the mouse. */
+let connector = null;
+/** Helper: what turns the own mouse and keyboard into wishes. */
+let control = null;
+let resting = false;
+let tip = null;
 /** The small window that stays on top of everything, while there is one. */
 let small = null;
 let noteTimer = 0;
@@ -116,7 +141,7 @@ function drawEnds() {
 }
 
 function nameTab() {
-  const words = paused ? "Paused" : "Sharing your screen – BloodViewer";
+  const words = clicks === "asked" ? "Your helper asks something" : paused ? "Paused" : "Sharing your screen – BloodViewer";
   document.title = t(stage() === "sharing" ? words : "BloodViewer – remote help with one link");
 }
 
@@ -169,7 +194,9 @@ function leave() {
   keys?.end();
   link = null;
   keep(null);
-  hasKey = trusted = paused = false;
+  clicksOff();
+  hasKey = trusted = paused = resting = false;
+  tip = null;
   document.body.removeAttribute("data-paused");
   closeSmall();
   code = "";
@@ -393,7 +420,12 @@ async function fromKeys(what, news) {
     case "checked":
       return checked(news.answer);
     case "said":
-      if (link?.helper) heard(news.message[0]);
+      if (link?.helper) heard(news.message);
+      else if (trusted) heardFromHelper(news.message[0]);
+      break;
+    case "control":
+      // What comes at once after a break is old. Nobody wants those clicks any more.
+      if (trusted && !link.helper && clicks === "on" && lost === null) connector.obey(news.wish);
       break;
     case "refused":
       return over({ keys: "keys", code: "code", link: "used" }[news.why]);
@@ -439,20 +471,44 @@ async function checked(answer) {
   trusted = true;
   // The digits were just typed, so the browser still allows this. The helper doesn't wait for it.
   openSmall();
-  keys.say(new Uint8Array([TRUSTED]));
+  $("clicks").hidden = !onWindows();
+  tellThem(TRUSTED, onWindows() ? 1 : 0);
   await call.show(screen);
   say("sharing-status", "");
   drawPaused();
   go("sharing");
 }
 
+const tellThem = (...message) => keys.say(new Uint8Array(message));
+
 /** Helper: what the person's page says. */
-function heard(what) {
-  if (what === TRUSTED && !trusted) watch();
-  if (trusted && (what === PAUSED || what === BACK)) {
-    paused = what === PAUSED;
-    drawWatch();
+function heard([what, more]) {
+  if (what === TRUSTED && !trusted) {
+    $("may-i").hidden = !more;
+    return watch();
   }
+  if (!trusted) return;
+  switch (what) {
+    case PAUSED:
+    case BACK:
+      paused = what === PAUSED;
+      break;
+    case CLICK:
+      return startClicks(more);
+    case LOOK:
+      if (clicks === "on") show("You can only look now.");
+      return stopClicks();
+    case NO:
+      show(["They would rather click themselves.", "They share only one window. To click, you need to see their entire screen."][more] ?? "");
+      return stopClicks();
+    case RESTING:
+    case FREE:
+      resting = what === RESTING;
+      break;
+    case BLOCKED:
+      show("Windows protects this window. Only they can click there.");
+  }
+  drawWatch();
 }
 
 /** Person: hides the screen for a while, or shows it again. The key worker keeps to it, whatever happens here. */
@@ -460,16 +516,23 @@ async function pause(hide) {
   if (!trusted || !call || link.helper || paused === hide) return;
   paused = hide;
   keys.hide(hide);
+  if (hide) connector?.letGo();
   drawPaused();
   await call.show(hide ? null : screen);
-  keys.say(new Uint8Array([hide ? PAUSED : BACK]));
+  tellThem(hide ? PAUSED : BACK);
 }
 
+/** Person: what the helper can do now, in every place that says it. */
 function drawPaused() {
+  const on = clicks === "on";
+  const title = paused ? "Paused" : on ? "Your helper can click and type" : "Your helper sees your screen";
   document.body.toggleAttribute("data-paused", paused);
+  document.body.dataset.clicks = clicks;
   nameTab();
-  say("sharing-title", paused ? "Paused" : "Your helper sees your screen");
-  say("sharing-words", paused ? "Your helper sees nothing now. Press “Go on” to show your screen again." : "They can only look. They can’t click or type.");
+  say("sharing-title", title);
+  const words = on ? "Move your mouse whenever you want: yours always comes first." : "They can only look. They can’t click or type.";
+  say("sharing-words", paused ? "Your helper sees nothing now. Press “Go on” to show your screen again." : words);
+  for (const part of document.querySelectorAll("#clicks > *")) part.hidden = !part.dataset.when.split(" ").includes(clicks);
   for (const place of [document, small?.document]) {
     for (const word of place?.querySelectorAll(".pause-word") ?? []) put(word, paused ? "Go on" : "Pause");
   }
@@ -477,7 +540,129 @@ function drawPaused() {
   $("small-hint").hidden = !small;
   if (!small) return;
   small.document.body.toggleAttribute("data-paused", paused);
-  put(small.document.getElementById("small-title"), paused ? "Paused" : "Your helper sees your screen");
+  small.document.body.toggleAttribute("data-asked", clicks === "asked");
+  put(small.document.getElementById("small-title"), clicks === "asked" ? "Your helper asks to click and type" : title);
+}
+
+// ---- Clicking and typing ----------------------------------------------------------------------------
+
+/** Person: what the helper's page says. */
+function heardFromHelper(what) {
+  if (what === MAY_I && clicks === "off") {
+    if (!onWindows()) return tellThem(NO, 0);
+    clicks = "asked";
+    drawPaused();
+  }
+  if (what === ENOUGH && clicks !== "off") {
+    clicksOff();
+    drawPaused();
+  }
+  if (what === OTHER_SCREEN && clicks === "on") connector.next();
+}
+
+/** Person: yes. From here on the browser asks, and then the program itself. */
+function allowClicks() {
+  if (!trusted || link.helper || connector) return;
+  clicks = "looking";
+  say("clicks-status", "Looking for the program…");
+  const mine = (connector = new Connector((what) => tell(() => (connector === mine ? fromConnector(what) : null))));
+  drawPaused();
+}
+
+function fromConnector(what) {
+  switch (what) {
+    case "found":
+      clicks = "found";
+      return say("clicks-status", "The program is open. Press “Yes” in its window.");
+    case "allowed":
+      if (!connector.choose(screen)) {
+        refuseClicks(1);
+        return note("To let them click, share your entire screen. Stop, and ask for a new link.");
+      }
+      clicks = "on";
+      if (paused) connector.letGo();
+      tellThem(CLICK, connector.screens);
+      return drawPaused();
+    case "gone":
+      if (clicks === "on") note("The program has ended. Your helper can only look now.");
+      return refuseClicks(0);
+    default:
+      return tellThem({ resting: RESTING, free: FREE, blocked: BLOCKED }[what]);
+  }
+}
+
+/** Person: no, or not any more. */
+function refuseClicks(why = 0) {
+  const was = clicks;
+  clicksOff();
+  if (trusted) {
+    if (was === "on") tellThem(LOOK);
+    else if (was !== "off") tellThem(NO, why);
+    drawPaused();
+  }
+}
+
+/** Both: nobody clicks any more. */
+function clicksOff() {
+  clicks = "off";
+  connector?.leave();
+  connector = null;
+  stopClicks();
+  delete document.body.dataset.clicks;
+}
+
+/** Helper: asks, or gives it back. */
+function mayI() {
+  if (!trusted || !link.helper || clicks !== "off") return;
+  clicks = "asked";
+  tellThem(MAY_I);
+  drawWatch();
+}
+
+function startClicks(screens) {
+  control?.stop();
+  clicks = "on";
+  $("other-screen").hidden = screens < 2;
+  control = new Control({
+    view: $("view"),
+    video: $("screen"),
+    field: $("field"),
+    // Nobody can see what these would do.
+    send: (...wish) => !paused && lost === null && keys.control(new Uint8Array(wish)),
+    changed: drawKeys,
+  });
+  show(touches() ? "Tap to click. Hold for the other mouse button. Two fingers scroll." : "You can click and type now.");
+  drawWatch();
+}
+
+function stopClicks() {
+  if (link?.helper) clicks = "off";
+  control?.stop();
+  control = null;
+  resting = false;
+  if (stage() === "watch") drawWatch();
+}
+
+/** The keys that stay down until the next one. */
+function drawKeys() {
+  for (const key of document.querySelectorAll("#keys [data-key]")) {
+    if (["Control", "Alt"].includes(key.dataset.key)) key.setAttribute("aria-pressed", String(Boolean(control?.isSticky(key.dataset.key))));
+  }
+}
+
+/** Says something on top of the other screen for a few seconds. */
+function show(words) {
+  tip = { words, until: performance.now() + TIP_MS };
+  drawWatch();
+}
+
+/** A phone's keyboard covers the page. So the page gets as high as what is left. */
+function fit() {
+  const { height, scale } = visualViewport;
+  // Somebody has only zoomed in with two fingers.
+  if (scale > 1.01) return;
+  document.documentElement.style.setProperty("--high", `${Math.round(height)}px`);
+  if (stage() === "watch") scrollTo(0, 0);
 }
 
 /**
@@ -546,9 +731,19 @@ function watch() {
 /** The words on top of the other screen. */
 function drawWatch() {
   $("watch").toggleAttribute("data-paused", paused);
-  const waits = $("screen").readyState < 2 ? "Here comes their screen…" : "";
-  const looking = "The connection is lost. Looking for a new way…";
-  say("watch-status", lost !== null ? looking : paused ? "They have paused. You see their screen again when they press “Go on”." : waits);
+  if (tip && performance.now() > tip.until) tip = null;
+  $("watch").toggleAttribute("data-clicks", clicks === "on");
+  $("may-i").disabled = clicks === "asked";
+  say("may-i-word", clicks === "asked" ? "Asked" : "Click for them");
+  const words = [
+    [lost !== null, "The connection is lost. Looking for a new way…"],
+    [paused, "They have paused. You see their screen again when they press “Go on”."],
+    [$("screen").readyState < 2, "Here comes their screen…"],
+    [tip, tip?.words],
+    [clicks === "asked", "Asked. They have to say yes on their computer."],
+    [resting, "They are using the mouse. Wait a moment."],
+  ].find(([is]) => is);
+  say("watch-status", words?.[1] ?? "");
 }
 
 function stayAwake() {
@@ -575,6 +770,13 @@ async function second() {
     // The first try has failed. One more often helps.
     if (failed && now - asked > REROUTE_AGAIN_MS) await reroute();
   }
+  if (connector) {
+    connector.tick();
+    if (clicks === "looking") {
+      const blocked = "Your browser doesn’t let this page reach the program. Press the symbol next to the address, and allow it there.";
+      say("clicks-status", (await forbidden()) ? blocked : "Looking for the program…");
+    }
+  }
   if (!call || !hasKey) return;
   const { silent, relayed, size, speed } = await call.look();
   if (connecting !== null) return;
@@ -583,6 +785,8 @@ async function second() {
     // The connection to the room is probably gone too. As soon as a new one stands, the room says that both are
     // here, and that starts the search.
     lost = asked = now;
+    connector?.letGo();
+    control?.letGo();
     enter();
   } else if (now - lost > LOST_MS) return over("lost");
   else if (now - asked > REROUTE_AGAIN_MS) await reroute();
@@ -688,7 +892,10 @@ function zoom(near = !$("view").classList.contains("near")) {
 
 function full() {
   if (document.fullscreenElement) document.exitFullscreen();
-  else if (document.fullscreenEnabled) $("watch").requestFullscreen().catch(() => {});
+  else if (document.fullscreenEnabled) {
+    // There, the browser can also pass on Alt+Tab and the Windows key.
+    $("watch").requestFullscreen().then(() => navigator.keyboard?.lock?.()).catch(() => {});
+  }
   else $("screen").webkitEnterFullscreen?.();
 }
 
@@ -718,6 +925,13 @@ const ACTIONS = {
   talk,
   zoom: () => zoom(),
   full,
+  allow: () => tell(allowClicks),
+  refuse: () => tell(() => refuseClicks()),
+  "may-i": () => tell(mayI),
+  enough: () => tell(() => (tellThem(ENOUGH), show("You can only look now."), stopClicks())),
+  "other-screen": () => tellThem(OTHER_SCREEN),
+  keyboard: () => control?.keyboard(),
+  front: () => window.focus(),
   stop: () => tell(() => over("stopped")),
   home: () => tell(() => (leave(), go("home"))),
   settings: () => {
@@ -741,6 +955,16 @@ function clicked({ target }) {
   ACTIONS[target.closest("[data-do]")?.dataset.do]?.();
 }
 document.addEventListener("click", clicked);
+$("keys").addEventListener("click", ({ target }) => {
+  const key = target.closest("[data-key]")?.dataset.key;
+  if (key) control?.tap(key);
+});
+// A press there would take the focus from the hidden field, and close the keyboard of a phone.
+for (const name of ["pointerdown", "mousedown"]) $("keys").addEventListener(name, (event) => event.preventDefault());
+if (window.visualViewport) {
+  visualViewport.addEventListener("resize", fit);
+  fit();
+}
 $("typing").addEventListener("submit", (event) => {
   event.preventDefault();
   tell(type);

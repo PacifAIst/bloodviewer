@@ -457,6 +457,8 @@ test("the page talks to nobody else, and tells the browser to be strict", async 
   const policy = answer.headers()["content-security-policy"];
   assert.match(policy, /^default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; /);
   assert.ok(!policy.includes("unsafe-inline") && !policy.includes("http"));
+  // This site, and the small program on the same PC. Nothing else.
+  assert.match(policy, /; connect-src 'self' ws:\/\/127\.0\.0\.1:47816; /);
   assert.equal(answer.headers()["referrer-policy"], "no-referrer");
   assert.equal(await page.evaluate(() => document.cookie), "");
 });
@@ -465,7 +467,7 @@ test("everything is said in three languages", async () => {
   // Every text in the program that looks like words for people.
   const source = ["app.js", "settings.js"].map((name) => readFileSync(new URL(`../web/${name}`, import.meta.url), "utf8")).join("\n");
   const code = source.replace(/^\s*(\/\/|\*|\/\*).*$/gm, "");
-  const said = [...code.matchAll(/"((?:[A-Z“{][^"\n]*[ .…][^"\n]*)|Copied|Finished|Talk)"/g)].map(([, words]) => words);
+  const said = [...code.matchAll(/"((?:[A-Z“{][^"\n]*[ .…][^"\n]*)|Copied|Finished|Talk|Asked|Paused)"/g)].map(([, words]) => words);
   assert.ok(said.length > 50, `only ${said.length}`);
   const page = await home();
   const missing = await page.evaluate(async (said) => {
@@ -557,6 +559,8 @@ test("nothing is cut off, from a small phone to a large screen, in any language"
           document.body.dataset.stage = name;
           for (const section of document.querySelectorAll("section")) section.hidden = section.dataset.for !== name;
           document.querySelector("#code").innerHTML = document.querySelector("#cells").innerHTML = [..."888"].map((d) => `<span>${d}</span>`).join("").replace(/^(.*)$/, "$1<span class=gap> </span>$1");
+          for (const part of document.querySelectorAll("#clicks > *, #may-i, #other-screen")) part.hidden = false;
+          document.querySelector("#watch").toggleAttribute("data-clicks");
           const small = [...document.querySelectorAll("button, select")].filter((button) => button.offsetParent && button.offsetHeight < 48);
           return [document.documentElement.scrollWidth - innerWidth, small.length];
         }, name);

@@ -79,6 +79,7 @@ button:hover { border-color: var(--text); }
 button:active { opacity: .75; }
 button.main { min-height: 60px; font-size: 20px; color: #fff; background: var(--button); border-color: var(--button); }
 button.main:hover { background: var(--press); border-color: var(--press); }
+button:disabled { opacity: .6; cursor: default; }
 button.quiet { background: none; border-color: transparent; }
 button.quiet:hover { border-color: var(--edge); }
 button[aria-pressed="true"] { color: var(--back); background: var(--text); border-color: var(--text); }
@@ -138,6 +139,22 @@ button.big { min-height: 60px; font-size: 20px; }
 .small-window .row > button { flex: 1 1 0; min-width: 0; min-height: 56px; padding: 8px 10px; font-size: 18px; }
 .small-window:not([data-paused]) .when-paused, .small-window[data-paused] .when-on { display: none; }
 
+.small-window:not([data-asked]) .when-asked { display: none; }
+.small-window[data-asked] .row > button { font-size: 16px; gap: 6px; }
+.small-window .when-asked { color: var(--back); background: var(--text); }
+
+/* Whether the helper may click. */
+#clicks > button { width: 100%; }
+#clicks .box > div { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
+#clicks .box p { margin: 0; }
+#clicks .row { width: 100%; }
+#clicks .row .main { min-height: 52px; font-size: 17px; }
+#clicks .ways li { align-items: flex-start; font-weight: 400; }
+.less { font-size: 16px; color: var(--soft); }
+body[data-clicks="on"] .art .late { animation-direction: reverse; }
+/* One question at a time. */
+body:is([data-clicks="asked"], [data-clicks="looking"], [data-clicks="found"]) .panel > section > :is(.hint, .talk) { display: none; }
+
 /* Six cells, on both sides the same, so that both people look at the same thing. */
 .cells { display: flex; gap: clamp(4px, 1.4vw, 8px); }
 .cells span {
@@ -185,24 +202,35 @@ body:is([data-stage="old"], [data-stage="scam"]) main { grid-template-columns: m
 /* ---- The other screen ---- */
 [data-stage="watch"] :is(header, footer, .art) { display: none; }
 [data-stage="watch"] :is(main, .panel) { max-width: none; padding: 0; display: block; }
-#watch { height: 100dvh; gap: 0; background: #000; position: relative; animation: none; }
+#watch { height: var(--high, 100dvh); gap: 0; background: #000; position: relative; animation: none; }
+#there { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 #view { flex: 1; min-height: 0; overflow: auto; display: flex; overscroll-behavior: contain; }
 #view video { width: 100%; height: 100%; object-fit: contain; margin: auto; flex: none; }
 #watch[data-paused] video { visibility: hidden; }
 #view.near video { width: var(--wide); height: auto; max-width: none; }
-#watch .status { position: absolute; top: 16px; left: 50%; translate: -50%; width: max-content; max-width: calc(100% - 32px); padding: 10px 18px; background: var(--card); border: 1px solid var(--edge); border-radius: 14px; }
+#watch .status { position: absolute; z-index: 1; pointer-events: none; top: 16px; left: 50%; translate: -50%; width: max-content; max-width: calc(100% - 32px); padding: 10px 18px; background: var(--card); border: 1px solid var(--edge); border-radius: 14px; }
+#view.clickable { touch-action: none; }
+#watch[data-clicks] #view { box-shadow: inset 0 0 0 3px var(--button); padding: 3px; }
+/* The keyboard writes into this. It has to be there, but nobody has to see it. */
+#field { position: absolute; left: 50%; top: 40%; width: 1px; height: 20px; padding: 0; border: 0; opacity: 0; resize: none; font-size: 16px; pointer-events: none; }
+#keys { display: none; gap: 8px; padding: 8px 12px 0; overflow-x: auto; background: var(--back); scrollbar-width: none; }
+#watch[data-clicks] #keys { display: flex; justify-content: safe center; }
+#keys button { flex: none; min-width: 48px; min-height: 48px; padding: 6px 14px; font-size: 16px; }
+#watch[data-clicks] #may-i, #watch:not([data-clicks]) #enough { display: none; }
+@media (pointer: fine) { #keyboard-button { display: none; } }
 .bar { display: flex; flex-wrap: wrap; justify-content: center; align-items: stretch; gap: 8px; padding: 12px 12px max(12px, env(safe-area-inset-bottom)); background: var(--back); border-top: 1px solid var(--hair); }
 .bar button { min-height: 52px; font-size: 16px; padding: 8px 18px; }
 #route { font-size: 15px; align-self: center; font-variant-numeric: tabular-nums; margin-right: auto; padding-left: 8px; }
 @media (max-width: 760px) {
   #route { flex: 1 0 100%; justify-content: center; margin: 0; padding: 0; }
-  .bar button { flex: 1 1 0; min-width: 72px; min-height: 60px; flex-direction: column; gap: 4px; padding: 6px 4px; font-size: 14px; }
+  .bar button { flex: 1 1 0; min-width: 60px; min-height: 60px; flex-direction: column; gap: 4px; padding: 6px 4px; font-size: 14px; }
 }
 @media (orientation: landscape) and (max-height: 500px) {
   #watch { flex-direction: row; }
   .bar { flex-direction: column; flex-wrap: nowrap; width: 104px; padding: 8px max(8px, env(safe-area-inset-right)) 8px 8px; border: 0; border-left: 1px solid var(--hair); }
   .bar button { flex: 1 1 48px; min-height: 48px; width: 100%; flex-direction: column; gap: 2px; padding: 4px; font-size: 13px; }
   #route { display: none !important; }
+  #keys { padding: 6px 8px; }
 }
 
 /* ---- Settings ---- */

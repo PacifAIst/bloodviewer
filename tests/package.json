@@ -5,9 +5,10 @@
   "license": "AGPL-3.0-only",
   "type": "module",
   "scripts": {
-    "test": "node --test --test-force-exit --test-concurrency=1 room.test.mjs session.test.mjs network.test.mjs",
+    "test": "node --test --test-force-exit --test-concurrency=1 room.test.mjs session.test.mjs control.test.mjs network.test.mjs",
     "online": "node --test --test-force-exit online.test.mjs",
-    "sessions": "node --test --test-force-exit --test-concurrency=1 session.test.mjs"
+    "together": "node --test --test-force-exit together.test.mjs",
+    "sessions": "node --test --test-force-exit --test-concurrency=1 session.test.mjs control.test.mjs"
   },
   "dependencies": {
     "miniflare": "^5",

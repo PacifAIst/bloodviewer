@@ -53,8 +53,13 @@ export async function person(browser, url, { size = COMPUTER, before = spy, loca
   });
   page.on("pageerror", (error) => page.problems.push(String(error)));
   if (isFirefox) await page.addInitScript(drawnScreen);
-  await page.addInitScript(before);
-  await page.goto(String(url));
+  for (const script of [before].flat()) await page.addInitScript(script);
+  // Building a small network for a test makes Chrome believe for a moment that the computer has moved.
+  await page.goto(String(url)).catch(async (error) => {
+    if (!/ERR_NETWORK_CHANGED/.test(error)) throw error;
+    await page.waitForTimeout(1_000);
+    await page.goto(String(url));
+  });
   return page;
 }
 
@@ -72,6 +77,14 @@ export const until = (page, name, timeout = 20_000) =>
       const words = await page.evaluate(() => document.querySelector("section:not([hidden])")?.innerText).catch(() => "");
       throw new Error(`not "${name}" but: ${words}\n${page.problems.join("\n")}`, { cause: error });
     });
+
+/** Answers the question of the browser whether this page may reach programs on the same computer. */
+export async function reachPrograms(page, setting = "granted") {
+  const browser = page.context().browser();
+  const [tab, root] = [await page.context().newCDPSession(page), await browser.newBrowserCDPSession()];
+  const { browserContextId } = (await tab.send("Target.getTargetInfo")).targetInfo;
+  await root.send("Browser.setPermission", { permission: { name: "loopback-network" }, setting, origin: new URL(page.url()).origin, browserContextId });
+}
 
 /** The person says that they know the helper. */
 export async function known(page) {

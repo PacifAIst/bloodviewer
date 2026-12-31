@@ -4,19 +4,12 @@ name: connector
 
 on:
   push:
-    paths: ["connector/**", ".github/workflows/connector.yml"]
+    paths: ["connector/**", ".github/actions/program/**", ".github/workflows/connector.yml"]
   pull_request:
-    paths: ["connector/**", ".github/workflows/connector.yml"]
+    paths: ["connector/**", ".github/actions/program/**", ".github/workflows/connector.yml"]
 
 permissions:
   contents: read
-
-env:
-  BLOOD_VERSION: 0.0.28
-  BLOOD_COMMIT: c3b7430d145ebedb7248e0b92a86780d14c8c211
-  BLOOD_SHA256: 096ab95093b94792736121437f43f5eed7a240d14030196c126db79dd1f6aa0b
-  # Every 64-bit PC, not only those with AVX2.
-  BLOOD_CPU: x86-64
 
 jobs:
   windows:
@@ -29,30 +22,14 @@ jobs:
       - run: git config --global core.autocrlf false
       - uses: actions/checkout@v5
 
-      - name: Get the pinned version of Blood
-        run: |
-          $script = "$env:RUNNER_TEMP\install.ps1"
-          Invoke-WebRequest "https://raw.githubusercontent.com/anomalyco/blood/$env:BLOOD_COMMIT/tools/install/install.ps1" -OutFile $script
-          & $script -Version $env:BLOOD_VERSION -ExpectedSha256 $env:BLOOD_SHA256 -InstallRoot "$env:RUNNER_TEMP\blood" -NoPathUpdate
-          "$env:RUNNER_TEMP\blood\bin" >> $env:GITHUB_PATH
+      - uses: ./.github/actions/program
 
-      - name: Check
+      - name: Check and test
         working-directory: connector
         run: |
-          blood --version
           blood check
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-
-      - name: Test
-        working-directory: connector
-        run: blood test
-
-      - name: Build
-        working-directory: connector
-        run: |
-          blood build bloodviewer.main -o "$env:RUNNER_TEMP\bloodviewer.exe"
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          Get-Item "$env:RUNNER_TEMP\bloodviewer.exe" | Format-List Length
+          blood test
 
       - name: Use the mouse and the keyboard
         working-directory: connector/test
