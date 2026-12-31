@@ -101,6 +101,9 @@ jobs:
         env:
           TOKEN: ${{ github.token }}
         run: |
+          # An older release that took longer must not replace a newer one.
+          newest=$(git ls-remote "https://github.com/$GITHUB_REPOSITORY" refs/heads/main | cut -f1)
+          if [ "$newest" != "$GITHUB_SHA" ]; then echo "There is a newer one: $newest"; exit 0; fi
           git init --quiet --initial-branch ready
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

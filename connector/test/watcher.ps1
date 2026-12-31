@@ -11,7 +11,10 @@ $box = New-Object Windows.Forms.TextBox
 $box.Multiline = $true; $box.Dock = "Fill"; $box.Font = New-Object Drawing.Font "Segoe UI", 20
 $form.Controls.Add($box)
 $script:log = New-Object Collections.ArrayList
-function Note($what) { [void]$script:log.Add($what); @{ log = $script:log; text = $box.Text } | ConvertTo-Json -Compress | Set-Content -Encoding utf8 $File }
+function Note($what) { [void]$script:log.Add($what); 
+    $all = @{ log = $script:log; text = $box.Text } | ConvertTo-Json -Compress
+    # The test may be reading it at this very moment.
+    for ($i = 0; $i -lt 50; $i++) { try { [IO.File]::WriteAllText($File, $all); return } catch { Start-Sleep -Milliseconds 5 } } }
 $box.Add_MouseDown({ Note "down $($_.Button) $($_.X),$($_.Y)" })
 $box.Add_MouseUp({ Note "up $($_.Button)" })
 $box.Add_MouseWheel({ Note "wheel $($_.Delta)" })
