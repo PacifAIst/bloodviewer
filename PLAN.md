@@ -353,7 +353,7 @@ Steps 2 and 3 are useful without the connector, so they can go online first.
 
 **What step 4 has shown**
 
-- The whole way works on a real Windows with a real Edge: the page under its real address, the screen as Edge captures it, the browser's question about local programs, the connector's own window, a click on exactly the right pixel, and "¡Olé, señor!" in Notepad. This runs again after every change. (The search of the start menu is switched off on GitHub's computers, so there the helper opens Notepad through the "Run" window.)
+- The whole way works on a real Windows with a real Edge: the page under its real address, the screen as Edge captures it, the browser's question about local programs, a click on exactly the right pixel, and "¡Olé, señor!" in Notepad. This runs again after every change. (The search of the start menu is switched off on GitHub's computers, so there the helper opens Notepad through the "Run" window.)
 - The first version had a question on the page, one in the browser and one in the window of the connector. The author tried it: too many. Now the connector asks only if a page has opened it. Without that question, a changed page could open an installed connector and use the mouse of everybody who has ever let it.
 - The browser asks only the first time. The question for the screen comes right after the scam question, without a button in between.
 - Chrome and Edge refuse the connection until the person allows it. If they press "Block" by mistake, the page says how to undo it, and goes on by itself.
@@ -383,7 +383,7 @@ Steps 2 and 3 are useful without the connector, so they can go online first.
 | Blood changes or breaks | Pinned version, little code, Rust as the way out |
 | Antivirus programs dislike the connector | Store first, no hooks, no driver, no autostart, open source |
 | The Store or winget says no | The other one, then a plain download with an honest warning |
-| Somebody changes the page on the server | Deployed only from GitHub, and two-factor login everywhere. The connector asks in its own window. A changed page could still show a false code, and we say so in THREATS.md |
+| Somebody changes the page on the server | Deployed only from GitHub, and two-factor login everywhere. The connector asks in its own window if a page has opened it. A changed page could still show a false code, and we say so in THREATS.md |
 | Scammers use it anyway | Section 5, an address for reports, and no features that they need, such as hidden or unattended access |
 | Browsers change the permission for local programs | Tested in every new version. The page falls back to seeing only |
 
