@@ -93,27 +93,30 @@ test("a helper with a phone opens Notepad on a Windows PC, and writes into it", 
   await helper.waitForSelector("#watch[data-clicks]");
   assert.equal(await other.textContent("#sharing-title"), "Your helper can click and type");
 
-  // A tap in the middle of the picture is the middle of the screen.
+  // A tap on the picture is a click at the same place of the screen. These two are on the drawing of the page, where
+  // there is nothing to press. In the middle is "Pause", as the first runs have shown.
   const box = await helper.evaluate(() => {
     const video = document.querySelector("#screen");
     const { x, y, width, height } = video.getBoundingClientRect();
     const scale = Math.min(width / video.videoWidth, height / video.videoHeight);
-    return { x: x + width / 2, y: y + height / 2, width: video.videoWidth * scale, height: video.videoHeight * scale };
+    const [wide, high] = [video.videoWidth * scale, video.videoHeight * scale];
+    return { x: x + (width - wide) / 2, y: y + (height - high) / 2, width: wide, height: high };
   });
   const places = [];
-  for (const [part, name] of [[0, "the middle"], [0.3, "to the right"]]) {
-    await helper.touchscreen.tap(box.x + part * box.width, box.y);
+  const tap = (x, y) => helper.touchscreen.tap(box.x + x * box.width, box.y + y * box.height);
+  for (const [partX, partY] of [[0.2, 0.3], [0.44, 0.33]]) {
+    await tap(partX, partY);
     const start = Date.now();
     let place;
     // One pixel of the phone is several of the screen.
     const there = () => {
       const [x, y, width, height] = (place = pointer());
       const most = (2 * width) / box.width;
-      return Math.abs(x - (0.5 + part) * width) <= most && Math.abs(y - height / 2) <= most;
+      return Math.abs(x - partX * width) <= most && Math.abs(y - partY * height) <= most;
     };
     await eventually(there, "", 6_000).catch(async () => {
       const words = await Promise.all([helper.textContent("#watch-status"), other.textContent("#sharing-title"), other.evaluate(() => document.body.dataset.clicks)]);
-      assert.fail(`${name}: ${place} after ${Date.now() - start} ms. They say: ${words.join(" | ")}`);
+      assert.fail(`${partX}, ${partY}: ${place} after ${Date.now() - start} ms. They say: ${words.join(" | ")}`);
     });
     places.push(place.slice(0, 2));
   }
@@ -154,7 +157,7 @@ test("a helper with a phone opens Notepad on a Windows PC, and writes into it", 
   await other.evaluate(() => document.querySelector("section:not([hidden]) [data-do=pause]").click());
   await helper.waitForSelector("#watch[data-paused]");
   const still = pointer();
-  await helper.touchscreen.tap(box.x, box.y);
+  await tap(0.8, 0.8);
   await sleep(700);
   assert.deepEqual(pointer(), still);
   await other.evaluate(() => document.querySelector("section:not([hidden]) [data-do=pause]").click());
