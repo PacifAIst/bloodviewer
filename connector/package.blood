@@ -1,13 +1,18 @@
-/// The BloodViewer connector: moves the mouse of this PC when our own page asks for it.
-/// It can reach the network and the clock, and three functions of Windows. Nothing else.
+/// The BloodViewer connector: lets our own page use the mouse and the keyboard of this PC, if the
+/// person at the PC says yes. It can reach the network, the clock, a second thread for its windows, and the functions of Windows that
+/// are listed here. Nothing else.
 Package {
     name: "bloodviewer"
-    version: "0.0.1"
+    version: "0.1.0"
     src: "src"
     entry: "bloodviewer.main"
-    caps: [.Net, .Clock]
+    caps: [.Net, .Clock, .Scheduler]
     ffi: Ffi {
-        symbols: ["SendInput", "MessageBoxW"]
+        symbols: [
+            "SendInput", "GetCursorPos", "GetSystemMetrics", "MapVirtualKeyW", "EnumDisplayDevicesW",
+            "EnumDisplaySettingsW", "MessageBoxW", "FindWindowExW", "GetWindowThreadProcessId", "PostMessageW",
+            "GetCurrentProcessId", "GetUserDefaultUILanguage", "ExitProcess",
+        ]
         windows: Link {
             libs: ["user32"]
             ld_flags: ["-Wl,/SUBSYSTEM:WINDOWS"]

@@ -54,7 +54,7 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Get-Item "$env:RUNNER_TEMP\bloodviewer.exe" | Format-List Length
 
-      - name: Move the mouse
+      - name: Use the mouse and the keyboard
         working-directory: connector/test
         run: |
           npm install --no-save --no-package-lock --ignore-scripts puppeteer-core@24

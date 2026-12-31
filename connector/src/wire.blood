@@ -101,17 +101,95 @@ pub fn frame(rx: [u8]) -> Frame {
 pub enum Order {
     /// Still there.
     Here,
-    /// A place on the screen: 0 is the left or upper edge, 65,535 the other one.
-    Move { x: u16, y: u16 },
+    /// A place on a screen: 0 is the left or upper edge, 65,535 the other one.
+    Move { screen: u8, x: u16, y: u16 },
+    /// 0 is the main button, 1 the other one, 2 the wheel.
+    Button { which: u8, down: bool },
+    /// 120 is one step of a wheel. More than zero is to the right, and up.
+    Wheel { dx: i16, dy: i16 },
+    /// A key that isn't a letter, or a shortcut. The numbers are those of Windows.
+    Key { code: u8, down: bool },
+    /// One character of Unicode, whatever keyboard anybody has.
+    Letter { code: u32 },
+    /// Let go of all keys and buttons.
+    LetGo,
 }
 
-/// Reads a message, or `None` if we don't know it.
+/// Reads a message, or `None` if we don't know it. Then the page isn't ours, or it is broken, and
+/// the session ends.
 pub fn order(body: [u8]) -> Option<Order> {
-    if body.len() == 1 && body[0] == 0 { return .Some(.Here) }
-    if body.len() == 5 && body[0] == 1 {
-        return .Some(.Move { x: u16_at(body, 1), y: u16_at(body, 3) })
+    if body.len() == 0 { return .None }
+    let kind = body[0]
+    let size = body.len()
+    if kind == 0 && size == 1 { return .Some(.Here) }
+    if kind == 1 && size == 6 {
+        return .Some(.Move { screen: body[1], x: u16_at(body, 2), y: u16_at(body, 4) })
     }
+    if kind == 2 && size == 3 && body[1] < 3 && body[2] < 2 {
+        return .Some(.Button { which: body[1], down: body[2] == 1 })
+    }
+    if kind == 3 && size == 5 {
+        return .Some(.Wheel { dx: i16_at(body, 1), dy: i16_at(body, 3) })
+    }
+    if kind == 4 && size == 3 && is_key(body[1]) && body[2] < 2 {
+        return .Some(.Key { code: body[1], down: body[2] == 1 })
+    }
+    if kind == 5 && size == 5 {
+        let code = u16_at(body, 1).to_u32() | (u16_at(body, 3).to_u32() << 16)
+        if is_letter(code) { return .Some(.Letter { code }) }
+    }
+    if kind == 6 && size == 1 { return .Some(.LetGo) }
     .None
 }
 
+/// The keys that a helper needs. No media keys, no browser keys, no power button.
+pub fn is_key(code: u8) -> bool {
+    // Backspace, Tab, Enter
+    code == 0x08 || code == 0x09 || code == 0x0d ||
+    // Shift, Ctrl, Alt, Escape, Space
+    (code >= 0x10 && code <= 0x12) || code == 0x1b || code == 0x20 ||
+    // Page up and down, End, Home, arrows, Print, Insert, Delete
+    (code >= 0x21 && code <= 0x28) || (code >= 0x2c && code <= 0x2e) ||
+    // 0 to 9, A to Z, Windows, menu
+    (code >= 0x30 && code <= 0x39) || (code >= 0x41 && code <= 0x5b) || code == 0x5d ||
+    // F1 to F12, and + , - .
+    (code >= 0x70 && code <= 0x7b) || (code >= 0xbb && code <= 0xbe)
+}
+
+/// Every character that can be seen. Control characters are keys, and half characters are nothing.
+pub fn is_letter(code: u32) -> bool {
+    (code >= 0x20 && code < 0x7f) || (code >= 0xa0 && code < 0xd800) || (code >= 0xe000 && code < 0x11_0000)
+}
+
 priv fn u16_at(body: [u8], at: u64) -> u16 { body[at].to_u16() | (body[at + 1].to_u16() << 8) }
+
+priv fn i16_at(body: [u8], at: u64) -> i16 {
+    let raw = u16_at(body, at).to_i32()
+    (if raw >= 0x8000 { raw - 0x1_0000 } else { raw }).to_i16()
+}
+
+/// Go ahead, and these are the screens: `[1]`, then `[number][width 2][height 2]` for each.
+pub fn welcome(screens: [Screen]) -> Vec<u8> {
+    let body: Vec<u8> = [1]
+    for s in screens {
+        if body.len() > 100 { break }
+        body.push(s.id)
+        for side in [s.width, s.height] {
+            let short: u32 = if side > 65_535 { 65_535 } else { side }
+            body.push((short & 0xff).to_u8())
+            body.push((short >> 8).to_u8())
+        }
+    }
+    message(body)
+}
+
+pub fn news(what: News) -> Vec<u8> {
+    message([match what { .Resting => 2u8, .Free => 3u8, .Blocked => 4u8 }])
+}
+
+/// A binary message in one piece. Programs don't mask what they send to a browser.
+priv fn message(body: [u8]) -> Vec<u8> {
+    let out: Vec<u8> = [0x82, body.len().to_u8()]
+    for b in body { out.push(b) }
+    out
+}

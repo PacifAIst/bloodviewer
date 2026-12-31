@@ -1,0 +1,26 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
+/// What the connector says, in the three languages of the page.
+namespace bloodviewer
+
+@derive(Copy, Eq, Show)
+pub enum Tongue { English, Spanish, Chinese }
+
+pub const TITLE: str = "BloodViewer"
+
+pub fn question(tongue: Tongue) -> str {
+    match tongue {
+        .English => "Let your helper click and type on this computer?\n\nThis ends when you press “Stop” or close the page. If you move the mouse, your hand goes first.\n\nPress No if you don't know this person.",
+        .Spanish => "¿Dejas que quien te ayuda haga clic y escriba en este ordenador?\n\nTermina cuando pulses «Parar» o cierres la página. Si mueves el ratón, tu mano va primero.\n\nPulsa No si no conoces a esta persona.",
+        .Chinese => "允许帮助你的人在这台电脑上点击和输入吗？\n\n按“停止”或关闭页面后就会结束。你移动鼠标时，以你的手为先。\n\n如果你不认识这个人，请按“否”。",
+    }
+}
+
+pub fn ready_words(tongue: Tongue) -> str {
+    match tongue {
+        .English => "BloodViewer is ready. Go back to the page in your browser.\n\nHaven't opened a page? Then you don't need this program now. It ends by itself. More at bloodviewer.pages.dev",
+        .Spanish => "BloodViewer está listo. Vuelve a la página de tu navegador.\n\n¿No tienes ninguna página abierta? Entonces ahora no necesitas este programa. Se cierra solo. Más en bloodviewer.pages.dev",
+        .Chinese => "BloodViewer 已准备好，请回到浏览器中的页面。\n\n没有打开页面？那么现在不需要这个程序，它会自动关闭。详情见 bloodviewer.pages.dev",
+    }
+}

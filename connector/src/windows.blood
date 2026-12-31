@@ -1,0 +1,163 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
+/// The only door to Windows: the functions below, and nothing else. They are also listed in
+/// package.blood, and the compiler refuses any other.
+namespace bloodviewer
+
+/// `INPUT` of Windows on 64-bit: 40 bytes. It has a mouse or a keyboard inside, so the names in the
+/// middle are only places.
+@repr(C)
+@derive(Copy)
+pub struct Input {
+    kind: u32
+    pad: u32
+    a: u32
+    b: u32
+    c: u32
+    d: u32
+    e: u32
+    f: u32
+    extra: u64
+}
+
+shareable extern service User32 {
+    fn send_input(count: u32, input: Input, size: i32) -> u32 = "SendInput";
+    fn get_cursor_pos(mut place: Point) -> i32 = "GetCursorPos";
+    fn system_metrics(which: i32) -> i32 = "GetSystemMetrics";
+    fn map_key(code: u32, how: u32) -> u32 = "MapVirtualKeyW";
+    fn display_devices(@ptr parent: Option<[u16]>, index: u32, @ptr mut device: [u32], flags: u32) -> i32 = "EnumDisplayDevicesW";
+    fn display_settings(@ptr name: [u16], mode: u32, @ptr mut settings: [u32]) -> i32 = "EnumDisplaySettingsW";
+    fn message_box(owner: u64, @ptr text: [u16], @ptr title: [u16], kind: u32) -> i32 = "MessageBoxW";
+    fn next_window(parent: u64, after: u64, @ptr class: [u16], @ptr title: [u16]) -> u64 = "FindWindowExW";
+    fn window_owner(window: u64, mut process: u32) -> u32 = "GetWindowThreadProcessId";
+    fn post(window: u64, message: u32, w: u64, l: i64) -> i32 = "PostMessageW";
+    fn process_id() -> u32 = "GetCurrentProcessId";
+    fn ui_language() -> u16 = "GetUserDefaultUILanguage";
+    fn exit(code: u32) = "ExitProcess";
+}
+
+/// Windows marks everything that goes through `SendInput` as done by a program, and that has to stay
+/// so: Unhand and others protect people by looking at that mark.
+pub layer WindowsDesk: Desk needs { User32 } {
+    fn screens() -> Vec<Screen> {
+        let all: Vec<Screen> = []
+        for i in 0u32..16u32 {
+            // `DISPLAY_DEVICEW`, 840 bytes: size, name (32 letters), text (128), state, two more texts.
+            let device: [u32; 210] = [0u32; 210]
+            device[0] = 840
+            if User32.display_devices(.None, i, mut device, 0) == 0 { break }
+            // Bit 0: part of the desktop.
+            if device[81] & 1 == 0 { continue }
+            let name: Vec<u16> = []
+            for k in 1..17 {
+                name.push((device[k] & 0xffff).to_u16())
+                name.push((device[k] >> 16).to_u16())
+            }
+            name.push(0)
+            // `DEVMODEW`, 220 bytes. The numbers are real pixels, whatever the scale is.
+            let mode: [u32; 55] = [0u32; 55]
+            mode[17] = 220
+            if User32.display_settings(name, 0xffff_ffff, mut mode) == 0 { continue }
+            all.push(Screen {
+                id: i.to_u8(), left: signed(mode[19]), top: signed(mode[20]), width: mode[43], height: mode[44],
+            })
+        }
+        all
+    }
+
+    fn place() -> Option<Point> {
+        let p = Point { x: 0, y: 0 }
+        if User32.get_cursor_pos(mut p) == 0 { .None } else { .Some(p) }
+    }
+
+    fn point_at(p: Point) {
+        // The desktop is measured in 65,536 parts. Rounded up, so that Windows rounds down to our pixel.
+        let x = parts(p.x - User32.system_metrics(76), User32.system_metrics(78))
+        let y = parts(p.y - User32.system_metrics(77), User32.system_metrics(79))
+        // MOVE, ABSOLUTE, VIRTUALDESK
+        send(0, x, y, 0, 0xc001)
+    }
+
+    fn button(which: u8, down: bool) {
+        // Whoever has swapped the buttons means the main one, not the left one.
+        let swapped = User32.system_metrics(23) != 0
+        let real: u8 = if which == 0 && swapped { 1 } else if which == 1 && swapped { 0 } else { which }
+        let flag: u32 = if real == 0 { 0x02 } else if real == 1 { 0x08 } else { 0x20 }
+        send(0, 0, 0, 0, if down { flag } else { flag << 1 })
+    }
+
+    fn wheel(dx: i16, dy: i16) {
+        if dy != 0 { send(0, 0, 0, bits(dy.to_i32()), 0x0800) }
+        if dx != 0 { send(0, 0, 0, bits(dx.to_i32()), 0x1000) }
+    }
+
+    fn key(code: u8, down: bool) {
+        // Some programs look at the place of the key instead of its number.
+        let scan = User32.map_key(code.to_u32(), 0) & 0xff
+        // Page up to Delete, the Windows key and the menu key are on the second part of the keyboard.
+        let far_side = (code >= 0x21 && code <= 0x2e) || code == 0x5b || code == 0x5d
+        let flags: u32 = (if far_side { 1u32 } else { 0u32 }) | (if down { 0u32 } else { 2u32 })
+        send(1, code.to_u32() | (scan << 16), flags, 0, 0)
+    }
+
+    fn letter(unit: u16) {
+        // UNICODE, down and up
+        send(1, unit.to_u32() << 16, 4, 0, 0)
+        send(1, unit.to_u32() << 16, 6, 0, 0)
+    }
+}
+
+priv fn send(kind: u32, a: u32, b: u32, c: u32, d: u32) needs { User32 } {
+    let _ = User32.send_input(1, Input { kind, pad: 0, a, b, c, d, e: 0, f: 0, extra: 0 }, 40)
+}
+
+pub fn parts(at: i32, size: i32) -> u32 {
+    if at <= 0 || size <= 0 { return 0 }
+    ((at.to_u64() * 65_536 + size.to_u64() - 1) / size.to_u64()).to_u32()
+}
+
+pub fn signed(raw: u32) -> i32 {
+    if raw >= 0x8000_0000 { (raw.to_i64() - 0x1_0000_0000).to_i32() } else { raw.to_i32() }
+}
+
+priv fn bits(n: i32) -> u32 { if n < 0 { (n.to_i64() + 0x1_0000_0000).to_u32() } else { n.to_u32() } }
+
+/// The language that Windows itself speaks. Its "Yes" and "No" are in that language too.
+pub fn speaks() -> Tongue needs { User32 } {
+    let family = User32.ui_language() & 0x3ff
+    if family == 0x0a { .Spanish } else if family == 0x04 { .Chinese } else { .English }
+}
+
+/// Asks the person at the PC. No web page can press this button, "No" is the preselected one, and
+/// the helper can't press it either, because nothing is obeyed before.
+pub fn person_agrees(tongue: Tongue) -> bool needs { User32 } {
+    // YESNO, ICONWARNING, DEFBUTTON2, SETFOREGROUND, TOPMOST. The answer 6 means yes.
+    User32.message_box(0, wide(question(tongue)), wide(TITLE), 0x50134) == 6
+}
+
+/// For people who have opened the program and wonder what it does.
+pub fn say_ready(tongue: Tongue) needs { User32 } {
+    // OK, ICONINFORMATION, SETFOREGROUND
+    let _ = User32.message_box(0, wide(ready_words(tongue)), wide(TITLE), 0x10040)
+}
+
+/// Closes the window that says that we are ready.
+pub fn close_ready() needs { User32 } {
+    let class = wide("#32770")
+    let title = wide(TITLE)
+    let window: u64 = 0
+    for _i in 0..32 {
+        window = User32.next_window(0, window, class, title)
+        if window == 0 { return }
+        let process: u32 = 0
+        let _ = User32.window_owner(window, mut process)
+        // WM_COMMAND with the button "OK"
+        if process == User32.process_id() { let _ = User32.post(window, 0x111, 1, 0) }
+    }
+}
+
+/// Ends everything at once, also a question that nobody has answered.
+pub fn end_now() needs { User32 } { User32.exit(0) }
+
+priv fn wide(text: str) -> Vec<u16> { std.sys.utf8_to_utf16_nul(text) }

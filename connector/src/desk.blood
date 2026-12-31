@@ -1,0 +1,33 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
+/// Everything that the connector can do to a computer. There is no way to start a program, read a
+/// file, look at the screen or read the clipboard. Each system has its own version of this list.
+namespace bloodviewer
+
+/// A place on the desktop, in real pixels. All screens share it, so it can be below zero.
+@repr(C)
+@derive(Copy, Eq, Show)
+pub struct Point { x: i32, y: i32 }
+
+@derive(Copy, Eq, Show)
+pub struct Screen {
+    /// The number that browsers use for the same screen.
+    id: u8
+    left: i32
+    top: i32
+    width: u32
+    height: u32
+}
+
+pub service Desk {
+    fn screens() -> Vec<Screen>
+    /// Where the pointer is. `None` while the system doesn't say, as on the lock screen.
+    fn place() -> Option<Point>
+    fn point_at(p: Point)
+    fn button(which: u8, down: bool)
+    fn wheel(dx: i16, dy: i16)
+    fn key(code: u8, down: bool)
+    /// One unit of UTF-16. Characters outside of the first 65,536 come as two of them.
+    fn letter(unit: u16)
+}

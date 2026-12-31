@@ -6,31 +6,105 @@ namespace bloodviewer
 
 priv const SECOND: u64 = 1_000_000_000
 /// Nobody came: the connector ends by itself.
-priv const WAIT_FOR_PAGE: u64 = 120 * SECOND
+priv const WAIT_FOR_PAGE: u64 = 180 * SECOND
+/// The page usually comes at once. If not, somebody has to know that we are here.
+priv const QUIET_START: u64 = 3 * SECOND
 /// A browser asks at once. Whoever is slower isn't one.
 priv const WAIT_FOR_HEAD: u64 = 2 * SECOND
-/// The page says every 3 seconds that it's still there.
+/// The page says every second that it's still there.
 priv const SILENCE: u64 = 10 * SECOND
+/// How long the question may stay open.
+priv const PATIENCE: u64 = 120 * SECOND
 
 pub fn main() -> u8 {
-    provide { std.sys.Net.Live, std.sys.Poll.Live, std.sys.Clock.Live, User32 } {
-        try {
-            run()?
-            0
-        } catch {
-            std.sys.IoError { .. } => 1,
-        }
+    provide { std.sys.Net.Live, std.sys.Poll.Live, std.sys.Clock.Live, std.tasks.PoolTasks, User32, WindowsDesk } {
+        let _ = try run()
+        // Whatever window is still open belongs to a session that is over.
+        end_now()
+        0
     }
 }
 
-priv fn run() needs { std.sys.Net, std.sys.Poll, std.sys.Clock, User32 } fails { std.sys.IoError } {
-    let page = wait_for_page()?
+priv fn run() needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.tasks.Tasks, User32, Desk } fails { std.sys.IoError } {
+    let tongue = speaks()
+    let page = wait_for_page(tongue)?
     defer std.sys.Net.close_quiet(move page)
     // Nobody is listening any more, so there can't be a second page.
-    if !person_agrees() { return }
-    // One message with the single byte 1: go ahead.
-    std.sys.Net.send(page, [0x82u8, 1u8, 1u8])?
-    obey(page)?
+    let line = Line.new(page)?
+    defer { let _ = try std.sys.Poll.close(mut line.poller) }
+    if !ask(page, mut line, tongue)? { return }
+    let hand = Hand.new()
+    defer hand.let_go()
+    std.sys.Net.send(page, welcome(hand.screens))?
+    obey(page, mut line, mut hand)?
+}
+
+/// What has arrived from the page, and when.
+priv struct Line {
+    poller: std.sys.Poller
+    rx: std.bytes.Bytes
+    heard: u64
+}
+
+/// What one look at the line has brought.
+priv enum Heard { Nothing, Orders(Vec<Order>), Gone }
+
+priv fn Line.new(page: std.os.Fd) -> Line needs { std.sys.Poll, std.sys.Clock } fails { std.sys.IoError } {
+    let poller = std.sys.Poll.open()?
+    std.sys.Poll.register_fd(mut poller, page.borrow(), std.sys.Token { raw: 0 }, std.sys.Interest.of(.Readable))?
+    Line { poller, rx: std.bytes.Bytes.new(), heard: std.sys.Clock.now() }
+}
+
+/// Waits until `until` at most. Silence, a goodbye and strange messages all mean that the page is gone.
+priv fn Line.hear(mut line: Line, page: std.os.Fd, until: u64) -> Heard
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { std.sys.IoError }
+{
+    let now = std.sys.Clock.now()
+    let last = line.heard + SILENCE
+    if now >= last { return .Gone }
+    let end: u64 = if until < last { until } else { last }
+    let wait: u64 = if end > now { end - now } else { 0 }
+    let events: Vec<std.sys.PollEvent> = []
+    if std.sys.Poll.wait(mut line.poller, mut events, .Some(wait))? == 0 { return .Nothing }
+    if std.sys.Net.recv_upto(page, mut line.rx, 4096)? == 0 { return .Gone }
+    let all: Vec<u8> = line.rx.view_of().to_vec()
+    let orders: Vec<Order> = []
+    let at: u64 = 0
+    while at < all.len() {
+        match frame(all.view_of()[at..all.len()]) {
+            .More => break,
+            .Bye | .Bad => return .Gone,
+            .Body { body, used } => {
+                at += used
+                orders.push(order(body.view_of()) ?? return .Gone)
+            },
+        }
+    }
+    line.rx.clear()
+    line.rx.push_bytes(all.view_of()[at..all.len()])
+    if at > 0 { line.heard = std.sys.Clock.now() }
+    .Orders(orders)
+}
+
+/// The question, in a window of its own. Meanwhile we go on listening: if the page leaves, or wants
+/// anything before the answer, it is over, and the window disappears with us.
+priv fn ask(page: std.os.Fd, mut line: Line, tongue: Tongue) -> bool
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.tasks.Tasks, User32 } fails { std.sys.IoError }
+{
+    let until = std.sys.Clock.now() + PATIENCE
+    scope {
+        let answer = fork { person_agrees(tongue) }
+        while !answer.is_finished() {
+            let now = std.sys.Clock.now()
+            if now >= until { end_now() }
+            match (line.hear(page, now + SECOND / 10) catch { std.sys.IoError { .. } => Heard.Gone }) {
+                .Nothing => {},
+                .Gone => end_now(),
+                .Orders(orders) => for wish in orders { if wish != .Here { end_now() } },
+            }
+        }
+        std.tasks.Task.join_ok(move answer)
+    }
 }
 
 /// Whether `fd` has something for us before `until`.
@@ -49,17 +123,39 @@ priv fn ready(fd: std.os.Fd, until: u64) -> bool
 }
 
 /// The first connection that comes from our own page. All others are sent away.
-priv fn wait_for_page() -> std.os.Fd
-    needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { std.sys.IoError }
+priv fn wait_for_page(tongue: Tongue) -> std.os.Fd
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.tasks.Tasks, User32 } fails { std.sys.IoError }
 {
     let listener = std.sys.Net.listen(std.sys.SocketAddr.localhost(PORT), std.sys.ListenOptions { backlog: 4 })?
     defer std.sys.Net.close_quiet(move listener)
-    let until = std.sys.Clock.now() + WAIT_FOR_PAGE
+    let start = std.sys.Clock.now()
+    let quick = welcome_guest(listener, start + QUIET_START)?
+    if move quick is .Some(page) { return page }
+    scope {
+        let window = fork { say_ready(tongue) }
+        defer std.tasks.Task.cancel(move window)
+        let guest = welcome_guest(listener, start + WAIT_FOR_PAGE) catch { std.sys.IoError { .. } => Option<std.os.Fd>.None }
+        let .Some(page) = guest else {
+            end_now()
+            fail std.sys.io(std.sys.IoKind.TimedOut, "")
+        }
+        // The window may just be opening, so once isn't always enough.
+        while !window.is_finished() {
+            close_ready()
+            let _ = try std.tasks.sleep(std.time.millis(50))
+        }
+        page
+    }
+}
+
+priv fn welcome_guest(listener: std.os.Fd, until: u64) -> Option<std.os.Fd>
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { std.sys.IoError }
+{
     loop {
-        if !ready(listener, until)? { fail std.sys.io(std.sys.IoKind.TimedOut, "") }
+        if !ready(listener, until)? { return .None }
         let guest = std.sys.Net.accept(listener)?
         let welcome: bool = (try greet(guest)).ok() ?? false
-        if welcome { return move guest }
+        if welcome { return .Some(move guest) }
         std.sys.Net.close_quiet(move guest)
     }
 }
@@ -85,29 +181,29 @@ priv fn greet(guest: std.os.Fd) -> bool
     }
 }
 
-/// Does what the page says, until it leaves, falls silent or says something strange.
-priv fn obey(page: std.os.Fd) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, User32 } fails { std.sys.IoError } {
-    let rx = std.bytes.Bytes.new()
+/// Does what the page says, until it leaves.
+priv fn obey(page: std.os.Fd, mut line: Line, mut hand: Hand)
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, Desk } fails { std.sys.IoError }
+{
     loop {
-        if !ready(page, std.sys.Clock.now() + SILENCE)? { return }
-        if std.sys.Net.recv_upto(page, mut rx, 4096)? == 0 { return }
-        let all: Vec<u8> = rx.view_of().to_vec()
-        let at: u64 = 0
-        // Only the newest place counts. The ones before it are already the past.
-        let target: Option<Order> = .None
-        while at < all.len() {
-            match frame(all.view_of()[at..all.len()]) {
-                .More => break,
-                .Bye | .Bad => return,
-                .Body { body, used } => {
-                    at += used
-                    let wish: Order = order(body.view_of()) ?? return
-                    if wish is .Move { .. } { target = .Some(wish) }
-                },
-            }
+        let now = std.sys.Clock.now()
+        // While the helper's hand rests, look often whether the person's hand still moves.
+        let until: u64 = if hand.rest_until > 0 { now + SECOND / 5 } else { now + SECOND }
+        match line.hear(page, until)? {
+            .Gone => return,
+            .Nothing => tell(page, hand.look(std.sys.Clock.now()))?,
+            .Orders(orders) => {
+                let time = std.sys.Clock.now()
+                for i in 0..orders.len() {
+                    // Of several places in a row, only the newest counts. The others are the past.
+                    let passed = orders[i] is .Move { .. } && i + 1 < orders.len() && orders[i + 1] is .Move { .. }
+                    if !passed { tell(page, hand.act(time, orders[i]))? }
+                }
+            },
         }
-        if target is .Some(.Move { x, y }) { let _ = move_to(x, y) }
-        rx.clear()
-        rx.push_bytes(all.view_of()[at..all.len()])
     }
+}
+
+priv fn tell(page: std.os.Fd, what: Option<News>) needs { std.sys.Net } fails { std.sys.IoError } {
+    if what is .Some(n) { std.sys.Net.send(page, news(n))? }
 }
