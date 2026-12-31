@@ -24,13 +24,12 @@ after(async () => {
   await server.stop();
 });
 
-/** The person has a PC with Windows. */
-const windows = [
+/** What the computer of the person tells about itself. These tests run on several systems. */
+const system = (platform) => [
   spy,
-  () => {
-    Object.defineProperty(Navigator.prototype, "userAgentData", { get: () => ({ platform: "Windows" }), configurable: true });
-  },
+  `Object.defineProperty(Navigator.prototype, "userAgentData", { get: () => ({ platform: "${platform}" }), configurable: true })`,
 ];
+const windows = system("Windows");
 
 async function open(link = server.url, { before = [spy], ...more } = {}) {
   const page = await person(browser, link, { ...more, before });
@@ -485,7 +484,7 @@ test("the page explains what to do if the browser says no, and goes on after a y
 test("where there is no program yet, nobody is asked", async () => {
   const helper = await open();
   await until(helper, "home");
-  const { person: other } = await share(helper, (link) => open(link));
+  const { person: other } = await share(helper, (link) => open(link, { before: system("Linux") }));
   assert.equal(await helper.isVisible("#may-i"), false);
   assert.equal(await other.isVisible("#clicks"), false);
 });
