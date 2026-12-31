@@ -258,15 +258,15 @@ button.link { display: inline-flex; min-height: 48px; margin: -12px 0; padding: 
 .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; }
 dialog label:not(.tick) { margin-bottom: 6px; font-weight: 600; }
 
-/* On a computer everything is 18% smaller, so that a step fits into the window without a bar at the side. Not while
+/* On a computer everything is 24% smaller, so that a step fits into the window without a bar at the side. Not while
    the other screen is shown: that one is as large as possible. */
 @media (min-width: 920px) {
-  body:not([data-stage="watch"], .text) { zoom: .82; min-height: calc(100dvh / .82); }
+  body:not([data-stage="watch"], .text) { zoom: .76; min-height: calc(100dvh / .76); }
   main { padding-bottom: 16px; }
   .facts { gap: 9px; }
   #strong { width: 1000px; }
   #strong ul { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 28px; }
-  dialog { max-height: calc(100dvh / .82 - 24px); }
+  dialog { max-height: calc(100dvh / .76 - 24px); }
 }
 
 @media (max-width: 600px) {
