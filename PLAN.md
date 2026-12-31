@@ -411,7 +411,7 @@ Blood is new and people are curious, so the first good programs in it get attent
 - **The line:** "One link. One megabyte. No strangers." Only if step 0 confirms the megabyte.
 - **One sentence:** "Help someone with their computer. Nothing to install to see, a tiny Blood program to click, post-quantum in between."
 - **For developers:** the connector's source, its real size, and an honest text about what worked in Blood and what didn't. That is worth more than praise.
-- **For everybody else:** no word about Blood or quantum on the first screen. "Safe help from someone you trust" is enough.
+- **For everybody else:** the first screen has one line about the size and Blood, and one about the encryption, by wish of the author. Everything else there is about help.
 - We say "written in Blood". We don't use their logo, and we say that we don't belong to them.
 - The name can sound medical, so "remote help" always stands next to it, above all in the Store.
 - Only measured numbers.
