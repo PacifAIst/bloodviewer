@@ -15,7 +15,7 @@ pub const MAX_HEAD: u64 = 4096
 priv const MAX_BODY: u64 = 16
 
 /// The only pages that may use the mouse. Never add an address that we don't own.
-pub fn is_ours(origin: str) -> bool { origin == "https://bloodviewer.pages.dev" }
+pub fn is_ours(origin: str) -> bool { origin == "https://bloodviewer.com" }
 
 /// The answer that proves to the browser that we speak WebSocket.
 pub fn accept_key(key: str) -> Option<str> {

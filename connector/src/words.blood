@@ -19,8 +19,8 @@ pub fn question(tongue: Tongue) -> str {
 
 pub fn ready_words(tongue: Tongue) -> str {
     match tongue {
-        .English => "BloodViewer is ready. Go back to the page in your browser.\n\nHaven't opened a page? Then you don't need this program now. It ends by itself. More at bloodviewer.pages.dev",
-        .Spanish => "BloodViewer está listo. Vuelve a la página de tu navegador.\n\n¿No tienes ninguna página abierta? Entonces ahora no necesitas este programa. Se cierra solo. Más en bloodviewer.pages.dev",
-        .Chinese => "BloodViewer 已准备好，请回到浏览器中的页面。\n\n没有打开页面？那么现在不需要这个程序，它会自动关闭。详情见 bloodviewer.pages.dev",
+        .English => "BloodViewer is ready. Go back to the page in your browser.\n\nHaven't opened a page? Then you don't need this program now. It ends by itself. More at bloodviewer.com",
+        .Spanish => "BloodViewer está listo. Vuelve a la página de tu navegador.\n\n¿No tienes ninguna página abierta? Entonces ahora no necesitas este programa. Se cierra solo. Más en bloodviewer.com",
+        .Chinese => "BloodViewer 已准备好，请回到浏览器中的页面。\n\n没有打开页面？那么现在不需要这个程序，它会自动关闭。详情见 bloodviewer.com",
     }
 }

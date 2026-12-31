@@ -3,7 +3,7 @@
 
 # BloodViewer: build plan
 
-**Status, 31 December 2026: steps 0 to 4 and 6 are done, and online at [bloodviewer.pages.dev](https://bloodviewer.pages.dev). A phone sees the screen of a computer without installing anything. If the person says yes, it can also click and type there, through a program of 0.5 MB written in Blood. That program isn't in the Microsoft Store yet: the package is ready, and only the owner of the account can send it in. Everything else is still a plan.**
+**Status, 31 December 2026: steps 0 to 4 and 6 are done, and online at [bloodviewer.com](https://bloodviewer.com). A phone sees the screen of a computer without installing anything. If the person says yes, it can also click and type there, through a program of 0.5 MB written in Blood. That program isn't in the Microsoft Store yet: the package is ready, and only the owner of the account can send it in. Everything else is still a plan.**
 
 Remote help for people who have never done it before. Open a link, press "Share my screen", and the person you trust can see it. If they need to click for you, one tiny program written in [Blood](https://github.com/anomalyco/blood) lets them. Everything is encrypted from device to device with post-quantum keys.
 
@@ -35,7 +35,7 @@ flowchart LR
 **One link is everything.** No account, no number, no password, no address to type:
 
 ```text
-https://bloodviewer.pages.dev/#AbC…        47 characters after the #
+https://bloodviewer.com/#AbC…        47 characters after the #
 ```
 
 - The part after `#` is the secret: 32 random bytes and a check for typing mistakes. Browsers never send it to a server.
@@ -177,7 +177,7 @@ Blood is tested on Macs with Apple chips and macOS 15 or newer. Intel Macs are c
 | System | Main way | Extra |
 |---|---|---|
 | Windows | Button to the Microsoft Store. Microsoft signs the package, so there should be no warning | `winget install`, with a copy button |
-| Mac | `curl -fsSL https://bloodviewer.pages.dev/connect.sh \| sh` | Homebrew |
+| Mac | `curl -fsSL https://bloodviewer.com/connect.sh \| sh` | Homebrew |
 | Linux | The same command | deb and rpm |
 
 - The Store button comes first because "open a terminal and paste this" is what scammers say. The command sits behind "Other ways", with a warning: *never paste a command because a caller tells you to.*
@@ -271,9 +271,9 @@ tests/        whole sessions in real browsers, and attacks on the connector
 docs/         PROTOCOL.md, THREATS.md
 ```
 
-- **Page:** `bloodviewer.pages.dev` on Cloudflare's free plan, deployed from GitHub, if the name is still free. `bloodviewer.com` later.
+- **Page:** `bloodviewer.com` on Cloudflare's free plan, deployed from GitHub. `bloodviewer.pages.dev` leads there, and the connector no longer trusts it.
 - **Room:** a Worker of its own, `bloodviewer-room`, because Pages can't hold it. Only the page can reach it, and visitors only ever talk to one address.
-- **When the domain changes,** the connector has to know the new address. So `bloodviewer.com` goes into its list as soon as we own it, and never before: whoever owns that name could use the mouse.
+- **The connector trusts exactly one address,** `https://bloodviewer.com`. Whoever owns that name could use the mouse, so the domain must never run out: automatic renewal on, and two-factor login at the registrar.
 - Strict Content Security Policy as in Tailzap, plus exactly one exception for the connector's address on the same PC.
 - No statistics, no cookies, no logs of who helped whom.
 
@@ -366,6 +366,23 @@ Steps 2 and 3 are useful without the connector, so they can go online first.
 - Real people: a PC with Windows 10 and one with Windows 11 Home, two screens, screens at 125% and 150%, an iPhone, a Mac, and a phone with a Chinese keyboard.
 - Without the Store, Windows warns about the program, because nobody has signed it. Some programs that unpack a zip lose the mark for this warning, so not everybody sees it.
 - Unhand next to it (step 5).
+
+**What comes next, in this order (decided by the author on 31 December 2026)**
+
+1. Step 7, the connector for Mac and Linux, and the page opens an installed connector by itself.
+2. Step 5, the attack, on all three systems at once.
+3. The Microsoft Store.
+4. Step 8, the launch.
+
+**Tests still to do**
+
+- *The new address, on real devices:* a whole session on `bloodviewer.com` with the new Windows program, and `www` leads to the main address.
+- *Attack on the connector:* random and hostile messages for hours, two pages at once, a page that never finishes a message, starting and stopping in a loop.
+- *A malicious helper with a changed page:* floods of clicks and questions, clicks during a pause, after "Only let them look" and after "Stop", and clicks on our own buttons.
+- *Unhand next to it:* it has to notice the connector and cut the connection.
+- *The room:* floods of connections and links, and whether anybody can lock other people out.
+- *The address itself:* what a copy of the page at a similar name can do, and what an old connector does with a new page.
+- *Real people and devices:* Windows 10, Windows 11 Home, two screens, 125% and 150%, iPhone, a real Mac with Safari, a Chinese phone keyboard, somebody who isn't technical.
 
 ## 14. How it is checked
 

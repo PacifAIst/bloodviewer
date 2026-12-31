@@ -62,14 +62,14 @@ const server = https.createServer({ cert: readFileSync(cert), key: readFileSync(
 const browser = await puppeteer.launch({
   executablePath: "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
   headless: true,
-  args: ["--host-resolver-rules=MAP bloodviewer.pages.dev 127.0.0.1:8443,MAP evil.example 127.0.0.1:8443", "--ignore-certificate-errors", "--no-first-run"],
+  args: ["--host-resolver-rules=MAP bloodviewer.com 127.0.0.1:8443,MAP evil.example 127.0.0.1:8443", "--ignore-certificate-errors", "--no-first-run"],
 });
 say(`Browser: ${await browser.version()}`);
 const open = async (address) => { const tab = await browser.newPage(); await tab.goto(address); return tab; };
 const title = async (tab, wanted) => { for (let i = 0; i < 100; i++) { if ((await tab.title()) === wanted) return true; await sleep(100); } return false; };
 
 try {
-  const ours = "https://bloodviewer.pages.dev/";
+  const ours = "https://bloodviewer.com/";
   const allowed = async () => {
     const app = start();
     await sleep(700);
@@ -87,7 +87,7 @@ try {
   let app = start();
   await sleep(1000);
   must((await knock(request("https://evil.example", "127.0.0.1:47816"))).startsWith("HTTP/1.1 403"), "Another site is refused");
-  must((await knock(request("https://bloodviewer.pages.dev", "evil.example:47816"))).startsWith("HTTP/1.1 403"), "Our address with a wrong host is refused");
+  must((await knock(request("https://bloodviewer.com", "evil.example:47816"))).startsWith("HTTP/1.1 403"), "Our address with a wrong host is refused");
   must(!(await knock("x".repeat(9000))).includes("101"), "A flood is refused");
   must(await title(await open("https://evil.example/"), "refused"), "Another site in a real browser is refused");
 
@@ -170,7 +170,7 @@ try {
   must(x === 100 && y === 100, "And it works again");
 
   // 5. What it costs, and how it ends.
-  must((await knock(request("https://bloodviewer.pages.dev", "127.0.0.1:47816"))) === "error", "A second page finds nobody");
+  must((await knock(request("https://bloodviewer.com", "127.0.0.1:47816"))) === "error", "A second page finds nobody");
   const cost = () => JSON.parse(shell(`$p=Get-Process -Id ${app.pid}; "[$($p.PrivateMemorySize64),$($p.WorkingSet64),$([int]$p.TotalProcessorTime.TotalMilliseconds)]"`));
   const [, , before] = cost();
   await sleep(10000);

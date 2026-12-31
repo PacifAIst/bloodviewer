@@ -243,6 +243,6 @@ test "Windows gets numbers that lead back to our pixel" {
 test "the question and the answer exist in every language" {
     for tongue in [Tongue.English, Tongue.Spanish, Tongue.Chinese] {
         assert question(tongue).split("\n\n").len() == 3
-        assert ready_words(tongue).contains("bloodviewer.pages.dev")
+        assert ready_words(tongue).contains("bloodviewer.com")
     }
 }

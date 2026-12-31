@@ -10,7 +10,7 @@ import WebSocket from "ws";
 import { flowing, launch, meet, person, PHONE, reachPrograms, share, spy, until } from "./browser.mjs";
 import { program } from "./program.mjs";
 
-const site = new URL(process.env.SITE ?? "https://bloodviewer.pages.dev");
+const site = new URL(process.env.SITE ?? "https://bloodviewer.com");
 
 test("the newest page is online", async () => {
   const names = ["index.html", "app.js", "connector.js", "languages.js", "style.css", "bv_cipher_bg.wasm"];

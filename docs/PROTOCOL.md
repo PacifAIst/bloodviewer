@@ -25,7 +25,7 @@ different. **Nobody outside the project has reviewed it.**
 ## 2. The link
 
 ```
-https://bloodviewer.pages.dev/#<fragment>
+https://bloodviewer.com/#<fragment>
 fragment = base64url( 01 ‖ S ‖ check )            47 characters, no padding
 S        = 32 random bytes
 check    = first 2 bytes of H("link check", 01, S)
@@ -216,7 +216,7 @@ the right digits.
 To click and type, the page of the person needs a small program on the same PC (`connector/`). It listens at
 `ws://127.0.0.1:47816/1`, which no other device can reach, and knows no secrets: the keys stay in the browser.
 
-- It accepts one connection, and only if its `Host` is that address and its `Origin` is `https://bloodviewer.pages.dev`.
+- It accepts one connection, and only if its `Host` is that address and its `Origin` is `https://bloodviewer.com`.
 - **The yes outside of the page.** Whoever opens the program by hand has given it by doing so. If a page has opened an
   installed program through a `bloodviewer:` link, the program asks in a window of its own, every time. It learns of
   the link by an argument that comes from the package and not from the page. A wish that comes before the answer ends

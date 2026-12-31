@@ -11,7 +11,7 @@ import { chromium } from "playwright-core";
 import { flowing, person, PHONE, reachPrograms, share, traffic, until } from "./browser.mjs";
 import { secure, serve } from "./server.mjs";
 
-const ADDRESS = "https://bloodviewer.pages.dev/";
+const ADDRESS = "https://bloodviewer.com/";
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const shell = (code) => execFileSync("pwsh", ["-NoProfile", "-Command", `[Console]::OutputEncoding=[Text.Encoding]::UTF8; ${code}`], { encoding: "utf8" }).trim();
 const eventually = async (check, what, ms = 15_000) => {
@@ -36,9 +36,9 @@ const clipboard = () => shell("Get-Clipboard -Raw");
 
 let server, theirs, mine;
 before(async () => {
-  server = await serve({ https: secure("DNS:bloodviewer.pages.dev") });
+  server = await serve({ https: secure("DNS:bloodviewer.com") });
   const at = `127.0.0.1:${new URL(server.url).port}`;
-  const args = [`--host-resolver-rules=MAP bloodviewer.pages.dev ${at}`, "--ignore-certificate-errors", "--no-first-run"];
+  const args = [`--host-resolver-rules=MAP bloodviewer.com ${at}`, "--ignore-certificate-errors", "--no-first-run"];
   const channel = process.env.CHANNEL ?? "msedge";
   // For the browser of the person, the page comes from the internet, as it does in real life.
   theirs = await chromium.launch({

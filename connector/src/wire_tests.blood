@@ -3,7 +3,7 @@
 
 namespace bloodviewer
 
-priv const GOOD: str = "GET /1 HTTP/1.1\r\nHost: 127.0.0.1:47816\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nOrigin: https://bloodviewer.pages.dev\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ=="
+priv const GOOD: str = "GET /1 HTTP/1.1\r\nHost: 127.0.0.1:47816\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nOrigin: https://bloodviewer.com\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ=="
 
 test "the answer is the one of RFC 6455" {
     assert (accept_key("dGhlIHNhbXBsZSBub25jZQ==") ?? "") == "s3pPLMBiTxaQ9kYGzzhZRbK+xOo="
@@ -16,11 +16,11 @@ test "our page is let in" {
 
 test "nobody else is let in" {
     let changes: Vec<(str, str)> = [
-        ("https://bloodviewer.pages.dev", "https://evil.example"),
-        ("https://bloodviewer.pages.dev", "http://bloodviewer.pages.dev"),
-        ("https://bloodviewer.pages.dev", "https://bloodviewer.pages.dev.evil.example"),
-        ("https://bloodviewer.pages.dev", "null"),
-        ("Origin: https://bloodviewer.pages.dev\r\n", ""),
+        ("https://bloodviewer.com", "https://evil.example"),
+        ("https://bloodviewer.com", "http://bloodviewer.com"),
+        ("https://bloodviewer.com", "https://bloodviewer.com.evil.example"),
+        ("https://bloodviewer.com", "null"),
+        ("Origin: https://bloodviewer.com\r\n", ""),
         ("Host: 127.0.0.1:47816", "Host: evil.example:47816"),
         ("Host: 127.0.0.1:47816\r\n", ""),
         ("GET /1 ", "GET / "),
@@ -29,7 +29,7 @@ test "nobody else is let in" {
         ("Upgrade: websocket", "Upgrade: h2c"),
         ("Connection: Upgrade", "Connection: close"),
         ("dGhlIHNhbXBsZSBub25jZQ==", "x"),
-        ("Origin: ", "Origin: https://bloodviewer.pages.dev\r\nOrigin: "),
+        ("Origin: ", "Origin: https://bloodviewer.com\r\nOrigin: "),
     ]
     for change in changes {
         let (from, to) = change

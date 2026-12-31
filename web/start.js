@@ -7,7 +7,10 @@ const PLACE = "tries";
 const MOST = 3;
 const AGAIN_MS = 2_000;
 
-import("./app.js").then(
+// The first address of this page. The small program only knows the new one. The link in the address comes along, and
+// still no server gets to see it.
+if (location.hostname === "bloodviewer.pages.dev") location.replace(`https://bloodviewer.com${location.pathname}${location.hash}`);
+else import("./app.js").then(
   () => sessionStorage.removeItem(PLACE),
   (error) => {
     console.error(error);
