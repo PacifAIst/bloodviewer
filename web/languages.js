@@ -40,9 +40,9 @@ const WORDS = {
   "Nothing to install to see the screen": ["Nada que instalar para ver la pantalla", "看屏幕无需安装任何东西"],
   "Post-quantum encryption, from device to device": ["Cifrado poscuántico, de dispositivo a dispositivo", "后量子加密，设备之间全程保护"],
   "Less than 1 MB for everything": ["Menos de 1 MB en total", "全部加起来不到 1 MB"],
-  "Page 0.3 MB, program for clicking 0.5 MB, written in the new language Blood": [
-    "Página de 0,3 MB y programa para hacer clic de 0,5 MB, escrito en el nuevo lenguaje Blood",
-    "网页 0.3 MB，点击程序 0.5 MB，用新语言 Blood 编写",
+  "0.3 MB page, 0.5 MB program, made with Blood": [
+    "Página de 0,3 MB, programa de 0,5 MB, hecho con Blood",
+    "网页 0.3 MB，程序 0.5 MB，用 Blood 编写",
   ],
   "They can stop at any moment": ["Puede parar en cualquier momento", "对方随时可以停止"],
   "Do you need help yourself?": ["¿Eres tú quien necesita ayuda?", "需要帮助的是你吗？"],

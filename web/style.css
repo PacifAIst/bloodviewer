@@ -262,6 +262,8 @@ dialog label:not(.tick) { margin-bottom: 6px; font-weight: 600; }
    the other screen is shown: that one is as large as possible. */
 @media (min-width: 920px) {
   body:not([data-stage="watch"], .text) { zoom: .82; min-height: calc(100dvh / .82); }
+  main { padding-bottom: 16px; }
+  .facts { gap: 9px; }
   #strong { width: 1000px; }
   #strong ul { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 28px; }
   dialog { max-height: calc(100dvh / .82 - 24px); }
