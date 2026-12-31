@@ -7,6 +7,9 @@ namespace bloodviewer
 priv struct Seen {
     pointer: Option<Point>
     stuck: bool
+    /// Whether movements only arrive when the test says so.
+    slow: bool
+    waiting: Vec<Point>
     did: Vec<str>
 }
 
@@ -15,6 +18,9 @@ priv service Owner {
     fn moves_to(x: i32, y: i32)
     fn locks(locked: bool)
     fn protects(on: bool)
+    fn is_slow()
+    /// The oldest movement arrives.
+    fn one_arrives()
     /// What the helper has done since the last question.
     fn saw() -> str
 }
@@ -22,7 +28,7 @@ priv service Owner {
 /// Two screens: one of 1920 × 1080, and a small one to the left of it.
 priv layer Pretend: Desk, Owner {
     let state: std.sync.Mutex<Seen> = std.sync.Mutex.new<Seen>(Seen {
-        pointer: .Some(Point { x: 100, y: 100 }), stuck: false, did: [],
+        pointer: .Some(Point { x: 100, y: 100 }), stuck: false, slow: false, waiting: [], did: [],
     })
 
     fn screens() -> Vec<Screen> {
@@ -34,7 +40,7 @@ priv layer Pretend: Desk, Owner {
     fn place() -> Option<Point> { state.with(|mut s: Seen| -> Option<Point> { s.pointer }) }
     fn point_at(p: Point) {
         state.with(|mut s: Seen| -> () {
-            if !s.stuck { s.pointer = .Some(p) }
+            if s.slow { s.waiting.push(p) } else if !s.stuck { s.pointer = .Some(p) }
             s.did.push("to ${p.x},${p.y}")
         })
     }
@@ -48,6 +54,10 @@ priv layer Pretend: Desk, Owner {
         state.with(|mut s: Seen| -> () { s.pointer = if locked { .None } else { .Some(Point { x: 5, y: 5 }) } })
     }
     fn protects(on: bool) { state.with(|mut s: Seen| -> () { s.stuck = on }) }
+    fn is_slow() { state.with(|mut s: Seen| -> () { s.slow = true }) }
+    fn one_arrives() {
+        state.with(|mut s: Seen| -> () { s.pointer = .Some((try s.waiting.remove(0)).ok() ?? Point { x: 0, y: 0 }) })
+    }
     fn saw() -> str {
         state.with(|mut s: Seen| -> str {
             let all = std.text.join(s.did, "; ")
@@ -159,15 +169,48 @@ test "a protected window is reported once" {
     provide { Pretend } {
         let h = Hand.new()
         Owner.protects(true)
-        assert h.act(S, MIDDLE) == .Some(.Blocked)
         assert h.act(S, MIDDLE).is_none()
+        assert h.look(S + LATE / 2).is_none()
+        assert h.look(S + LATE) == .Some(.Blocked)
+        assert h.act(2 * S, MIDDLE).is_none()
+        assert h.look(3 * S).is_none()
         Owner.protects(false)
-        assert h.act(S, MIDDLE).is_none()
+        assert h.act(3 * S, MIDDLE).is_none()
+        assert h.look(4 * S).is_none()
         Owner.protects(true)
-        assert h.act(S, .Move { screen: 0, x: 0, y: 0 }) == .Some(.Blocked)
+        assert h.act(4 * S, .Move { screen: 0, x: 0, y: 0 }).is_none()
+        assert h.look(5 * S) == .Some(.Blocked)
         // Asking for the place where it is already says nothing.
         let same = Hand.new()
         assert same.act(S, MIDDLE).is_none()
+        assert same.look(2 * S).is_none()
+    }
+}
+
+priv fn to(x: u16) -> Order { .Move { screen: 0, x, y: 0 } }
+
+test "a slow computer is no hand" {
+    provide { Pretend } {
+        let h = Hand.new()
+        Owner.is_slow()
+        // Three movements are on their way, and the last one leads back to the first place.
+        for x in [10_000u16, 40_000u16, 10_000u16] { assert h.act(S, to(x)).is_none() }
+        for _i in 0..3 {
+            Owner.one_arrives()
+            assert h.look(S).is_none()
+        }
+        assert h.look(2 * S).is_none()
+        // After all have arrived, it is a hand again.
+        Owner.moves_to(700, 700)
+        assert h.look(2 * S) == .Some(.Resting)
+    }
+    provide { Pretend } {
+        let h = Hand.new()
+        Owner.is_slow()
+        // A hand in the middle of it is a hand, too.
+        assert h.act(S, to(10_000)).is_none()
+        Owner.moves_to(700, 700)
+        assert h.act(S, to(20_000)) == .Some(.Resting)
     }
 }
 

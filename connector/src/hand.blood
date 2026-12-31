@@ -7,6 +7,8 @@ namespace bloodviewer
 
 /// How long the helper waits after the person has moved the mouse.
 pub const REST: u64 = 2_000_000_000
+/// Windows moves the pointer a moment after we have asked. Whatever takes longer never comes.
+pub const LATE: u64 = 150_000_000
 /// A few pixels are a table that shakes, not a hand.
 priv const STILL: i32 = 3
 
@@ -21,11 +23,17 @@ pub enum News {
     Blocked,
 }
 
+/// A place that we have asked for, and when.
+@derive(Copy)
+pub struct Asked { to: Point, at: u64 }
+
 pub struct Hand {
     screens: Vec<Screen>
-    /// Where the pointer was after the last thing that we did. If it is somewhere else now, it was
-    /// the person. So nobody has to spy on their mouse.
+    /// Where the pointer was at the last look. If it is at another place now, and we haven't asked
+    /// for that place, it was the person. So nobody has to spy on their mouse.
     seen: Option<Point>
+    /// The places where the pointer hasn't arrived yet, the oldest first.
+    asked: Vec<Asked>
     /// The person's hand has won until then. 0 means that the helper is free.
     rest_until: u64
     keys: Vec<u8>
@@ -34,7 +42,7 @@ pub struct Hand {
 }
 
 pub fn Hand.new() -> Hand needs { Desk } {
-    Hand { screens: Desk.screens(), seen: Desk.place(), rest_until: 0, keys: [], buttons: [], blocked: false }
+    Hand { screens: Desk.screens(), seen: Desk.place(), asked: [], rest_until: 0, keys: [], buttons: [], blocked: false }
 }
 
 /// Lets go of everything. Always the last thing that happens.
@@ -48,19 +56,40 @@ pub fn Hand.let_go(mut h: Hand) needs { Desk } {
 /// Looks whether the person has moved the mouse, and whether the rest is over.
 pub fn Hand.look(mut h: Hand, now: u64) -> Option<News> needs { Desk } {
     let place: Point = Desk.place() ?? return .None
-    let moved: bool = if h.seen is .Some(before) { far(place, before) } else { false }
+    let still: bool = if h.seen is .Some(before) { !far(place, before) } else { true }
     h.seen = .Some(place)
-    if moved {
+    if h.arrived(place) {
+        h.blocked = false
+    } else if !still {
         let rested = h.rest_until > 0
         h.rest_until = now + REST
+        h.asked.clear()
         h.let_go()
         return if rested { .None } else { .Some(.Resting) }
+    } else if h.asked.len() > 0 && now >= h.asked[0].at + LATE {
+        h.asked.clear()
+        let first = !h.blocked
+        h.blocked = true
+        if first { return .Some(.Blocked) }
     }
     if h.rest_until > 0 && now >= h.rest_until {
         h.rest_until = 0
         return .Some(.Free)
     }
     .None
+}
+
+/// Whether the pointer is where we wanted it. Forgets that place and all before it.
+priv fn Hand.arrived(mut h: Hand, place: Point) -> bool {
+    for i in 0..h.asked.len() {
+        if !far(place, h.asked[i].to) {
+            let rest: Vec<Asked> = []
+            for later in i + 1..h.asked.len() { rest.push(h.asked[later]) }
+            h.asked = rest
+            return true
+        }
+    }
+    false
 }
 
 /// Does what the helper wants, if the person's hand doesn't come first.
@@ -71,7 +100,12 @@ pub fn Hand.act(mut h: Hand, now: u64, wish: Order) -> Option<News> needs { Desk
         .Here => {},
         .Move { screen, x, y } => {
             for s in h.screens {
-                if s.id == screen { return h.go(place_on(s, x, y)) ?? return news }
+                if s.id == screen {
+                    let to = place_on(s, x, y)
+                    Desk.point_at(to)
+                    h.asked.push(Asked { to, at: now })
+                    return news
+                }
             }
         },
         .Button { which, down } => {
@@ -99,18 +133,6 @@ pub fn Hand.act(mut h: Hand, now: u64, wish: Order) -> Option<News> needs { Desk
         .LetGo => h.let_go(),
     }
     news
-}
-
-/// Moves the pointer. Says so once if it can't be moved.
-priv fn Hand.go(mut h: Hand, to: Point) -> Option<Option<News>> needs { Desk } {
-    let before: Point = Desk.place() ?? return .None
-    Desk.point_at(to)
-    let after: Point = Desk.place() ?? return .None
-    h.seen = .Some(after)
-    let stuck = after == before && far(to, before)
-    let first = stuck && !h.blocked
-    h.blocked = stuck
-    if first { .Some(.Some(.Blocked)) } else { .None }
 }
 
 /// The pixel for a place between 0 (left or upper edge) and 65,535 (the other one).
