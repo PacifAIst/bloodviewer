@@ -152,8 +152,8 @@ pub fn close_ready() needs { User32 } {
         if window == 0 { return }
         let process: u32 = 0
         let _ = User32.window_owner(window, mut process)
-        // WM_COMMAND with the button "OK"
-        if process == User32.process_id() { let _ = User32.post(window, 0x111, 1, 0) }
+        // WM_CLOSE
+        if process == User32.process_id() { let _ = User32.post(window, 0x10, 0, 0) }
     }
 }
 

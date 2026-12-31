@@ -20,7 +20,7 @@ const USER32 = `Add-Type -Namespace W -Name U -MemberDefinition '
 [DllImport("user32.dll")] public static extern bool GetCursorPos(out System.Drawing.Point p);
 [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
 [DllImport("user32.dll")] public static extern int GetSystemMetrics(int i);
-[DllImport("user32.dll")] public static extern int GetWindowTextW(IntPtr h, System.Text.StringBuilder s, int n);
+[DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr SendMessageW(IntPtr h, uint m, IntPtr w, System.Text.StringBuilder s);
 [DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr h, int id);
 [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr FindWindowW(string c, string t);
 [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr h, uint m, IntPtr w, IntPtr l);
@@ -30,7 +30,7 @@ const park = () => shell(`${USER32} [void][W.U]::SetCursorPos(5,5)`);
 const WINDOW = `$h=[IntPtr]::Zero; for($i=0;$i -lt 60 -and $h -eq [IntPtr]::Zero;$i++){ $h=[W.U]::FindWindowW('#32770','BloodViewer'); Start-Sleep -Milliseconds 100 };`;
 const press = (button) => shell(`${USER32} ${WINDOW} if($h -eq [IntPtr]::Zero){'none'}else{ [void][W.U]::PostMessageW($h,0x111,[IntPtr]${button},[IntPtr]0); 'pressed' }`);
 /** What our window says at the moment. 0xffff is the number that Windows gives to the text of such a window. */
-const words = () => shell(`${USER32} [Console]::OutputEncoding=[Text.Encoding]::UTF8; ${WINDOW} $s=New-Object Text.StringBuilder 2000; [void][W.U]::GetWindowTextW([W.U]::GetDlgItem($h,0xffff),$s,2000); $s.ToString()`);
+const words = () => shell(`${USER32} [Console]::OutputEncoding=[Text.Encoding]::UTF8; ${WINDOW} $s=New-Object Text.StringBuilder 2000; [void][W.U]::SendMessageW([W.U]::GetDlgItem($h,0xffff),0x0d,[IntPtr]2000,$s); $s.ToString()`);
 const windows = () => Number(shell(`${USER32} if([W.U]::FindWindowW('#32770','BloodViewer') -eq [IntPtr]::Zero){0}else{1}`));
 const YES = 6, NO = 7;
 
@@ -133,8 +133,9 @@ try {
   await send(tab, () => send([4, 0x0d, 1], [4, 0x0d, 0]));
   await send(tab, () => type("two"));
   must(await until(() => watched().text.endsWith("€\r\ntwo")), "Enter makes a new line");
-  // Ctrl+A, Ctrl+C, End, Ctrl+V
-  await send(tab, () => send([4, 0x11, 1], [4, 0x41, 1], [4, 0x41, 0], [4, 0x43, 1], [4, 0x43, 0], [4, 0x11, 0], [4, 0x23, 1], [4, 0x23, 0], [4, 0x11, 1], [4, 0x56, 1], [4, 0x56, 0], [4, 0x11, 0]));
+  // Shift+Home, Ctrl+C, End, Ctrl+V
+  const press2 = (...codes) => codes.flatMap((code) => [[4, code, 1], [4, code, 0]]);
+  await send(tab, (all) => send(...all), [[4, 0x10, 1], ...press2(0x24), [4, 0x10, 0], [4, 0x11, 1], ...press2(0x43), [4, 0x11, 0], ...press2(0x23), [4, 0x11, 1], ...press2(0x56), [4, 0x11, 0]]);
   must(await until(() => watched().text.split("two").length === 3), "Copy and paste work with shortcuts");
   await send(tab, () => send([3, 0, 0, 0x88, 0xff], [2, 1, 1], [2, 1, 0], [2, 2, 1], [2, 2, 0]));
   must(await until(() => ["wheel -120", "down Right 333,222", "down Middle 333,222"].every((want) => watched().log.some((line) => line.split(" ").slice(0, 2).join(" ") === want.split(" ").slice(0, 2).join(" ")))), "Wheel, right and middle button arrive");

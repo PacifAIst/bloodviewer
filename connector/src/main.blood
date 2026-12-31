@@ -32,7 +32,7 @@ priv fn run() needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.tasks.Tasks,
     // Nobody is listening any more, so there can't be a second page.
     let line = Line.new(page)?
     defer { let _ = try std.sys.Poll.close(mut line.poller) }
-    if !ask(page, mut line, tongue)? { return }
+    if !ask(page, mut line, tongue) { return }
     let hand = Hand.new()
     defer hand.let_go()
     std.sys.Net.send(page, welcome(hand.screens))?
@@ -89,7 +89,7 @@ priv fn Line.hear(mut line: Line, page: std.os.Fd, until: u64) -> Heard
 /// The question, in a window of its own. Meanwhile we go on listening: if the page leaves, or wants
 /// anything before the answer, it is over, and the window disappears with us.
 priv fn ask(page: std.os.Fd, mut line: Line, tongue: Tongue) -> bool
-    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.tasks.Tasks, User32 } fails { std.sys.IoError }
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.tasks.Tasks, User32 }
 {
     let until = std.sys.Clock.now() + PATIENCE
     scope {
