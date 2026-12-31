@@ -234,8 +234,8 @@ Limits that the build checks. If one is broken, the build fails.
 | | Limit | Measured |
 |---|---|---|
 | Page, first load, compressed | 500 KB | **278 KB**, of which 151 KB are the encryption, 71 KB the fonts and 11 KB the three languages |
-| Connector for Windows | 1 MB | **502 KB** |
-| Connector, memory | 15 MB | 13.7 MB, of which 4.8 MB are its own |
+| Connector for Windows | 1 MB | **513 KB** |
+| Connector, memory | 15 MB | **6 MB**, of which 2.6 MB are its own. With its window open, 13.6 MB |
 | Connector, processor when nobody moves the mouse | about 0% | 0 ms in 10 seconds |
 | From link to first picture, on a normal line | 5 s | |
 | Click to visible result, same network | 100 ms | |
