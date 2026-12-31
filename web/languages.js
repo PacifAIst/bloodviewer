@@ -17,6 +17,7 @@ const WORDS = {
   Connection: ["Conexión", "连接"],
   Donate: ["Donar", "捐助"],
   "Source code": ["Código fuente", "源代码"],
+  Privacy: ["Privacidad", "隐私"],
   "Test version. Not reviewed by anyone outside the project.": [
     "Versión de prueba. Nadie de fuera del proyecto la ha revisado.",
     "测试版，尚未经过项目以外的人审查。",

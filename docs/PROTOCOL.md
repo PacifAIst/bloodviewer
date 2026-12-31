@@ -6,7 +6,7 @@
 This is every byte that BloodViewer adds on top of WebRTC. `crates/bv-crypto` implements it, and
 `vectors/check.py` recomputes a recorded session from this text alone, with other libraries.
 
-It comes from [tailzap](https://github.com/PacifAIst/tailzap), by the same author. Section 10 lists what is
+It comes from [tailzap](https://github.com/PacifAIst/tailzap), by the same author. Section 11 lists what is
 different. **Nobody outside the project has reviewed it.**
 
 ## 1. Words and notation
@@ -75,10 +75,21 @@ A new offer in the middle of a session changes the way, not the keys.
 
 ### The channel
 
-After the first round, short messages go through one WebRTC data channel, `bloodviewer`, with the number 0. The first
-byte is 0 for a key message (stream `round`) and 1 for a message in the stream `data`. So far they
-are single bytes, all from the person: 1 for "the code was right", 2 for "my screen is hidden for a while", and 3 for
-"it is back".
+After the first round, everything short goes through one WebRTC data channel, `bloodviewer`, with the number 0. The
+first byte says what it is: 0 for a key message (stream `round`), 1 for a message in the stream `data`, and 2 for a wish
+in the stream `control`.
+
+| `data`, from the person | | `data`, from the helper | |
+|---|---|---|---|
+| `01 ‖ c` | The code was right. `c` is 1 if this computer could be controlled | `0A` | May I click and type? |
+| `02`, `03` | My screen is hidden for a while; it is back | `0B` | I don't need it any more |
+| `04 ‖ s` | You may click and type. I have `s` screens | `0C` | I see another one of your screens |
+| `05` | You can only look now | | |
+| `06 ‖ w` | No. `w` is 1 if only a window is shared | | |
+| `07`, `08` | I use the mouse; I have finished | | |
+| `09` | Only I can click in this window | | |
+
+A wish in the stream `control` is what the page passes on to the small program, see section 8.
 
 ## 4. Key rounds
 
@@ -164,12 +175,13 @@ The part that holds the keys enforces this table, not the page. So these hold ev
 - Before the right code, no picture and no sound of the person leaves the device. The helper has to be heard,
   because somebody has to read the digits aloud.
 - While the person has paused, no picture of the screen leaves either. The worker that holds the keys refuses to seal
-  one until the page takes the pause back. Sound and key rounds go on.
+  one until the page takes the pause back. Clicks and keys of the helper are thrown away as well. Sound and key rounds
+  go on.
 - A click that comes before the right code is thrown away, and its number is used up. Nobody can keep it and
   deliver it later.
 
-The right code is not a permission to click. That is a second question to the person, and it comes with the
-connector.
+The right code is not a permission to click. That is a second question to the person, and the small program asks a
+third one in its own window. No web page can press "Yes" there.
 
 ## 7. The six digits
 
@@ -199,7 +211,35 @@ That makes 8 in a million for the whole life of a link.
 **What the code can't do:** it stops someone in between, not a liar. A scammer who has made the link reads out
 the right digits.
 
-## 8. What this does not protect
+## 8. The small program
+
+To click and type, the page of the person needs a small program on the same PC (`connector/`). It listens at
+`ws://127.0.0.1:47816/1`, which no other device can reach, and knows no secrets: the keys stay in the browser.
+
+- It accepts one connection, and only if its `Host` is that address and its `Origin` is `https://bloodviewer.pages.dev`.
+- Then it asks the person. A wish that comes before the answer ends the program.
+- Everything is binary, in one piece and at most 16 bytes long. Anything unknown ends the program, too.
+
+| Page to program | | From the helper |
+|---|---|---|
+| `00` | I am still here. After 10 seconds without a word, the program ends | No |
+| `01 ‖ screen 1 ‖ x 2 ‖ y 2` | Move. 0 is the left or upper edge of that screen, 65,535 the other one | Without `screen`: the page knows which one is shared |
+| `02 ‖ button 1 ‖ down 1` | 0 is the main button, 1 the other one, 2 the wheel | Yes |
+| `03 ‖ dx 2 ‖ dy 2` | Wheel, with a sign. 120 is one step to the right, or up | Yes |
+| `04 ‖ key 1 ‖ down 1` | A key that isn't a letter, or a part of a shortcut, with the numbers of Windows. Only those that `wire.blood` lists | Yes |
+| `05 ‖ character 4` | One character of Unicode | Yes |
+| `06` | Let go of all keys and buttons | Yes |
+
+| Program to page | |
+|---|---|
+| `01`, then `number 1 ‖ width 2 ‖ height 2` for each screen | The person has said yes |
+| `02`, `03` | The person uses the mouse, so the helper rests; two quiet seconds have passed |
+| `04` | Windows didn't let us click there |
+
+There is no message to start a program, to read a file, or to read what was copied. While the program rests, it ignores
+everything but `00` and `06`.
+
+## 9. What this does not protect
 
 - **The page itself.** Whoever serves the page could serve a changed one.
 - **A lost link.** Until the first key round is complete, whoever holds the link can be the person. The helper
@@ -208,11 +248,13 @@ the right digits.
   learns the other one's address.
 - **How much is sent.** Someone who watches the network sees when a session takes place, and about how much
   moves on the screen.
+- **What somebody does with the mouse.** Whoever may click can do nearly everything that the person can do. The questions,
+  the hand that comes first, and "Stop" are what helps there.
 - **What the helper does.** They can record what they see, like with any other program of this kind.
 - **Erasing.** Keys are overwritten when they are no longer needed, but a browser may have moved copies around
   in memory.
 
-## 9. How it is checked
+## 10. How it is checked
 
 - ML-KEM-1024 against the official NIST values, and against a second library. X25519 against RFC 7748.
 - A recorded session, recomputed byte by byte by a separate program in another language.
@@ -222,7 +264,7 @@ the right digits.
 - **The tests themselves are tested:** a tool breaks the code in every small way that it knows, one at a time,
   and at least one test has to notice.
 
-## 10. What is different from tailzap
+## 11. What is different from tailzap
 
 | | Why |
 |---|---|

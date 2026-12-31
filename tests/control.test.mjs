@@ -234,6 +234,29 @@ test("accents and Chinese arrive when they are finished", { skip: isFirefox }, a
   await eventually(() => app.text() === "你好!", "and it goes on");
 });
 
+test("on a Mac, Cmd is Ctrl, Option writes letters, and Ctrl makes the other mouse button", async () => {
+  const mac = () => {
+    Object.defineProperty(Navigator.prototype, "userAgentData", { get: () => ({ platform: "macOS" }), configurable: true });
+    Object.defineProperty(Navigator.prototype, "platform", { get: () => "MacIntel", configurable: true });
+  };
+  const { helper } = await clicking({ before: [spy, mac] });
+  await helper.keyboard.press("Meta+v");
+  await heard(["key", 0x11, 1], ...press(0x56), ["key", 0x11, 0]);
+  await helper.keyboard.down("Control");
+  await helper.mouse.click(300, 300);
+  await helper.keyboard.up("Control");
+  await heard(["button", 1, 1], ["button", 1, 0]);
+  // Option+2 is € on a Spanish keyboard.
+  const free = await helper.evaluate(() =>
+    document.querySelector("#field").dispatchEvent(new KeyboardEvent("keydown", { key: "€", code: "Digit2", altKey: true, bubbles: true, cancelable: true })),
+  );
+  assert.ok(free, "it goes into the field");
+  app.forget();
+  await helper.keyboard.insertText("€");
+  await eventually(() => app.text() === "€", "a letter");
+  assert.deepEqual(app.of("key"), []);
+});
+
 test("a phone can click, drag, scroll and type", { skip: isFirefox }, async () => {
   const { helper } = await clicking({ size: PHONE });
   const box = await picture(helper);

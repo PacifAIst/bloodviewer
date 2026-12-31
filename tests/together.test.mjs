@@ -105,12 +105,18 @@ test("a helper with a phone opens Notepad on a Windows PC, and writes into it", 
   }
   console.log(`# Two taps, two places: ${places.join(" and ")}`);
 
-  // The start menu, as people do it.
+  // The Windows key opens the start menu. Its search is asleep on these computers, so Notepad comes another way.
+  const before = inFront();
   await helper.click("[data-key=Meta]");
-  await sleep(2_500);
+  await eventually(() => inFront() !== before, `the start menu instead of "${before}"`);
+  console.log(`# After the Windows key: "${inFront()}"`);
+  await helper.click("[data-key=Escape]");
+  await sleep(1_000);
+  shell("(New-Object -ComObject Shell.Application).FileRun()");
+  await eventually(() => /^run$/i.test(inFront()), `the window "Run", not "${inFront()}"`);
   await helper.click("#keyboard-button");
   await helper.keyboard.type("notepad", { delay: 60 });
-  await sleep(3_000);
+  await sleep(500);
   await helper.keyboard.press("Enter");
   await eventually(() => /notepad/i.test(inFront()), `Notepad is open, not "${inFront()}"`, 30_000);
   await sleep(1_500);

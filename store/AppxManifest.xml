@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (C) 2026 Manuel Herrador Muñoz
+     SPDX-License-Identifier: AGPL-3.0-only
+
+     What the Microsoft Store has to know about the small program. The build puts the identity in: Partner Center gives
+     it to the owner of the account, under "Product identity". -->
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+         xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+         xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+         IgnorableNamespaces="uap rescap">
+  <Identity Name="{NAME}" Publisher="{PUBLISHER}" Version="{VERSION}" ProcessorArchitecture="x64"/>
+  <Properties>
+    <DisplayName>BloodViewer</DisplayName>
+    <PublisherDisplayName>{PUBLISHER_NAME}</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+  </Properties>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.26100.0"/>
+  </Dependencies>
+  <Resources>
+    <Resource Language="en-us"/>
+    <Resource Language="es-es"/>
+    <Resource Language="zh-hans"/>
+  </Resources>
+  <Applications>
+    <Application Id="BloodViewer" Executable="bloodviewer.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="BloodViewer" Description="Lets someone you trust click and type on this PC, together with the page bloodviewer.pages.dev" BackgroundColor="#0A0A0B" Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png">
+        <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png" ShortName="BloodViewer"/>
+      </uap:VisualElements>
+      <Extensions>
+        <!-- So that the page can open the program after a click. It brings no wishes: the address isn't even read. -->
+        <uap:Extension Category="windows.protocol">
+          <uap:Protocol Name="bloodviewer"/>
+        </uap:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+  <Capabilities>
+    <!-- Every ordinary Windows program needs this one inside a package. We use it for SendInput, which moves the mouse. -->
+    <rescap:Capability Name="runFullTrust"/>
+  </Capabilities>
+</Package>

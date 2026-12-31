@@ -4,9 +4,9 @@ name: connector
 
 on:
   push:
-    paths: ["connector/**", ".github/actions/program/**", ".github/workflows/connector.yml"]
+    paths: ["connector/**", "store/**", ".github/actions/program/**", ".github/workflows/connector.yml"]
   pull_request:
-    paths: ["connector/**", ".github/actions/program/**", ".github/workflows/connector.yml"]
+    paths: ["connector/**", "store/**", ".github/actions/program/**", ".github/workflows/connector.yml"]
 
 permissions:
   contents: read
@@ -38,9 +38,32 @@ jobs:
           & "C:\Program Files\Git\usr\bin\openssl.exe" req -x509 -newkey rsa:2048 -nodes -keyout key.pem -out cert.pem -days 2 -subj "/CN=test"
           node proof.mjs "$env:RUNNER_TEMP\bloodviewer.exe" cert.pem key.pem
 
+      - name: Install the package for the Store, open it, remove it
+        run: store/test.ps1 -Program "$env:RUNNER_TEMP\bloodviewer.exe"
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: connector-windows
+          name: BloodViewer-for-Windows
           path: ${{ runner.temp }}/bloodviewer.exe
           if-no-files-found: ignore
+
+  # What Microsoft's own tool says about the package, before their testers see it.
+  store:
+    needs: windows
+    runs-on: windows-2025
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with: { name: BloodViewer-for-Windows, path: program }
+      - run: store/pack.ps1 -Program program/bloodviewer.exe -Out "$env:RUNNER_TEMP\BloodViewer.msix"
+      - run: store/check.ps1 -Package "$env:RUNNER_TEMP\BloodViewer.msix"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BloodViewer-package
+          path: ${{ runner.temp }}/BloodViewer.msix

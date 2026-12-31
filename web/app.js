@@ -656,13 +656,13 @@ function show(words) {
   drawWatch();
 }
 
-/** A phone's keyboard covers the page. So the page gets as high as what is left. */
+/** The keyboard of an iPhone covers the page. So the page gets as high as what is left. */
 function fit() {
   const { height, scale } = visualViewport;
-  // Somebody has only zoomed in with two fingers.
-  if (scale > 1.01) return;
-  document.documentElement.style.setProperty("--high", `${Math.round(height)}px`);
-  if (stage() === "watch") scrollTo(0, 0);
+  const covered = scale < 1.01 && innerHeight - height > 100;
+  if (covered) document.documentElement.style.setProperty("--high", `${Math.round(height)}px`);
+  else document.documentElement.style.removeProperty("--high");
+  if (covered && stage() === "watch") scrollTo(0, 0);
 }
 
 /**
@@ -961,10 +961,7 @@ $("keys").addEventListener("click", ({ target }) => {
 });
 // A press there would take the focus from the hidden field, and close the keyboard of a phone.
 for (const name of ["pointerdown", "mousedown"]) $("keys").addEventListener(name, (event) => event.preventDefault());
-if (window.visualViewport) {
-  visualViewport.addEventListener("resize", fit);
-  fit();
-}
+window.visualViewport?.addEventListener("resize", fit);
 $("typing").addEventListener("submit", (event) => {
   event.preventDefault();
   tell(type);

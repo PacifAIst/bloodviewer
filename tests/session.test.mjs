@@ -461,6 +461,10 @@ test("the page talks to nobody else, and tells the browser to be strict", async 
   assert.match(policy, /; connect-src 'self' ws:\/\/127\.0\.0\.1:47816; /);
   assert.equal(answer.headers()["referrer-policy"], "no-referrer");
   assert.equal(await page.evaluate(() => document.cookie), "");
+  // The Microsoft Store has this address, too.
+  assert.equal((await page.goto(`${server.url}privacy`)).status(), 200);
+  assert.deepEqual(await page.$$eval("h1", (all) => all.map((title) => title.textContent)), ["Privacy", "Privacidad", "隐私"]);
+  assert.deepEqual([...new Set(asked)], [server.url.origin]);
 });
 
 test("everything is said in three languages", async () => {
@@ -480,7 +484,7 @@ test("everything is said in three languages", async () => {
       const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
       while (walker.nextNode()) {
         const words = walker.currentNode.data.trim();
-        const free = walker.currentNode.parentElement.closest("noscript, #language");
+        const free = walker.currentNode.parentElement.closest("noscript, #language, [data-key]");
         if (language === "zh" && !free && /[a-z]{2,}/i.test(words) && !/[\u4e00-\u9fff]/.test(words) && words !== "BloodViewer") out.push(`page, ${language}: ${words}`);
       }
     }
