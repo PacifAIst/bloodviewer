@@ -17,6 +17,7 @@ Everything that Partner Center asks for, ready to copy. The rules behind it are 
 | Support | https://github.com/PacifAIst/bloodviewer/issues |
 | Licence | AGPL-3.0, https://github.com/PacifAIst/bloodviewer/blob/main/LICENSE |
 | Package | `BloodViewer.msix`, from the workflow `connector` |
+| Pictures | `store/pictures/`, three for each language. `store/pictures.mjs` takes them again |
 | Collects personal data | No |
 
 ## English

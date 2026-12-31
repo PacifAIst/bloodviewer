@@ -44,6 +44,7 @@ One drawing goes along the whole way: the phone of the helper, the computer of t
 | The six digits | Dotted, with a lock in the middle |
 | Paused | Dotted again, and the phone is empty |
 | Sharing | Flows from the computer to the phone, and the phone shows the same window |
+| Clicking and typing | One drop flows each way |
 
 It says in a picture what is happening, so nobody has to read a status. It has 2 KB and moves only for people who
 haven't asked their device for less movement.
@@ -59,3 +60,14 @@ The brand mark is a drop with a mouse pointer cut out of it.
   know.
 - The small window has one line and two buttons. It has a thick red frame while the screen can be seen, and a thin one
   during a pause.
+
+## Clicking and typing
+
+- The person has one button for it below "Stop" and "Pause", never above them. While there is a question or something to
+  do, that box is the only thing below them.
+- "Yes, let them" is red like every button that goes on, and "No" stands next to it with the same size.
+- The small window can't hold the question. It says that there is one, and "Answer" leads back to the page.
+- For the helper, the other screen gets a thin red frame as long as their hand counts there.
+- A phone has a row of keys that its keyboard doesn't have, in one line that can be pushed aside. Ctrl and Alt stay
+  pressed until the next key, and look pressed.
+- Tips stand on top of the picture for 8 seconds, and never catch a click.

@@ -3,7 +3,7 @@
 
 # BloodViewer: build plan
 
-**Status, 30 December 2026: step 0 is done. A connector written in Blood moves the mouse of a real Windows when a page in Edge asks for it. It is 443 KB. Step 1 is done as well: the encryption has its own labels, a typed code, and a second implementation that gets the same bytes. Step 2 is online at [bloodviewer.pages.dev](https://bloodviewer.pages.dev): a phone sees the screen of a computer, without installing anything. Step 3 asks about scams first, and keeps "Stop" and "Pause" on top of everything. Everything else is still a plan.**
+**Status, 31 December 2026: steps 0 to 4 and 6 are done, and online at [bloodviewer.pages.dev](https://bloodviewer.pages.dev). A phone sees the screen of a computer without installing anything. If the person says yes, it can also click and type there, through a program of 0.5 MB written in Blood. That program isn't in the Microsoft Store yet: the package is ready, and only the owner of the account can send it in. Everything else is still a plan.**
 
 Remote help for people who have never done it before. Open a link, press "Share my screen", and the person you trust can see it. If they need to click for you, one tiny program written in [Blood](https://github.com/anomalyco/blood) lets them. Everything is encrypted from device to device with post-quantum keys.
 
@@ -106,7 +106,7 @@ Remote help is the tool of phone scammers. [Unhand](https://unhand.space) exists
 | **See is not control** | Every session starts with seeing only. Control is a second yes, and ends with the session |
 | **The code is typed, not compared** | The person types the six digits. That proves nobody sits in between |
 | **Never hidden** | A small window on top of everything says what the helper can do, with "Stop" and "Pause". Whoever closes it is no longer seen: the picture pauses until the window is back. There is no silent mode, and no setting for one. Safari can't open such a window, so there the buttons are only on the page |
-| **Your hand wins** | If the pointer isn't where the connector left it, the person has moved the mouse, and the helper waits 2 seconds. This needs no spying on the mouse |
+| **Your hand wins** | If the pointer is somewhere that the connector hasn't asked for, the person has moved the mouse, and the helper waits 2 seconds. This needs no spying on the mouse |
 | **Nothing stays behind** | The connector ends with the session. It never starts with the PC, never updates itself and saves nothing |
 | **Protect the bank** | Before sharing, the page says: close your bank, the helper sees everything. "Pause" hides the screen for a moment, and the part that holds the keys refuses every picture meanwhile |
 | **Unhand must catch us** | The connector uses the normal Windows function that marks its clicks as made by a program. It never pretends to be a real mouse. Our tests run Unhand and must see it cut the connection |
@@ -140,19 +140,22 @@ Fixed sizes, binary, and nothing else is accepted.
 
 | Message | Content |
 |---|---|
-| Hello | Version of the protocol, random number of the session |
-| Screens | Position and size of each screen (connector to page) |
+| Still here | Once a second from the page |
+| Screens | Number and size of each screen (connector to page) |
 | Move | Place as a fraction of the shared screen |
 | Button, wheel | Which one, down or up, how far |
-| Key | Physical key, down or up, for shortcuts and special keys |
+| Key | Which one, down or up, for shortcuts and special keys. The connector has a short list of allowed ones |
 | Text | One character, so that ñ, é and 漢 work whatever keyboard each person has |
-| Paused, stopped | The person's hand has won, or has pressed "Stop" |
+| Let go | Nothing stays pressed |
+| Resting, free, blocked | The person's hand has won, the helper may go on, or Windows protects this window (connector to page) |
+
+Every byte is in [docs/PROTOCOL.md](docs/PROTOCOL.md), section 8.
 
 There is no message to start a program, read a file or read the clipboard. A stolen page could move the mouse, and nothing more.
 
 ### Details that decide whether it feels good
 
-- **Two screens:** the browser doesn't say which one is shared. The page compares sizes, and asks if two are alike.
+- **Two screens:** Chrome and Edge give the number of the shared one. With other browsers the page compares sizes. If it is wrong, the helper has a button "Other screen".
 - **Scaled screens:** the connector works in real pixels, so clicks land in the right place at 125% or 150%.
 - **Stuck keys:** everything is released at the end, also after a crash of the page.
 - **Many mouse moves:** only the newest place is sent, once per picture, so the pointer never lags behind.
@@ -228,22 +231,22 @@ The design follows [UI UX Pro Max](https://github.com/nextlevelbuilder/ui-ux-pro
 
 Limits that the build checks. If one is broken, the build fails.
 
-| | Limit | Measured in step 0 |
+| | Limit | Measured |
 |---|---|---|
-| Page, first load, compressed | 500 KB | **260 KB**, of which 151 KB are the encryption, 71 KB the fonts and 9 KB the three languages |
-| Connector for Windows | 1 MB | **443 KB**, 224 KB as a zip |
-| Connector, memory | 15 MB | 13.4 MB, of which 3.4 MB are its own |
-| Connector, processor when nobody moves the mouse | about 0% | |
+| Page, first load, compressed | 500 KB | **278 KB**, of which 151 KB are the encryption, 71 KB the fonts and 11 KB the three languages |
+| Connector for Windows | 1 MB | **502 KB** |
+| Connector, memory | 15 MB | 13.7 MB, of which 4.8 MB are its own |
+| Connector, processor when nobody moves the mouse | about 0% | 0 ms in 10 seconds |
 | From link to first picture, on a normal line | 5 s | |
 | Click to visible result, same network | 100 ms | |
 
-The connector of step 0 can only move the pointer. Buttons, keys, several screens and its own window will make it larger, so 1 MB stays the limit. The numbers come from Windows Server 2025 at GitHub.
+Its own window (step 7) will make the connector a little larger, so 1 MB stays the limit. The numbers come from Windows Server 2025 at GitHub.
 
 **The comparison is our advertisement, so it has to be right.** Sizes of Windows downloads, as other websites reported them in 2026:
 
 | Program | Download |
 |---|---|
-| **BloodViewer connector** | **0.44 MB in step 0, 1 MB or less when finished (goal)** |
+| **BloodViewer connector** | **0.5 MB, 1 MB or less when finished (goal)** |
 | AnyDesk | 5 to 8 MB |
 | RustDesk | 13 to 23 MB |
 | TeamViewer | 85 to 111 MB |
@@ -257,6 +260,7 @@ The connector of step 0 can only move the pointer. Buttons, keys, several screen
 ```
 crates/       the encryption and the worker that holds the keys, from Tailzap (Rust)
 connector/    the connector (Blood)
+store/        the package and the texts for the Microsoft Store
 business/     the company edition (BSL 1.1), later
 signal/       the Cloudflare room
 web/          the page: HTML, styles, fonts, and a little plain JavaScript
@@ -309,7 +313,7 @@ Plus VAT. **Only helpers count.** The people who are helped are always free, and
 | 1 | **Encryption** | **Done, 30 December 2026.** All tests of Tailzap pass with the new labels, and the Python program recomputes a recorded session |
 | 2 | **See only, in three languages** | **Done, 30 December 2026.** Two computers on different networks share a screen, and a phone can watch. Works in the newest Chrome, Edge and Firefox, and in Chrome 141 |
 | 3 | **Scam question, typed code, Stop** | **Done, 31 December 2026.** Without the right code nothing is shown. A program in between is always noticed |
-| 4 | **Control on Windows** | A first version has been sent to the Store. The helper opens Notepad and writes "¡Olé, señor!" from a phone and from a Mac |
+| 4 | **Control on Windows** | **Done, 31 December 2026,** except for sending it to the Store, which needs the author's account. On a real Windows, a helper with a phone opens Notepad and writes "¡Olé, señor!" |
 | 5 | **Attack it** | See section 14 |
 | 6 | **Look, with UI UX Pro Max** (done early, right after step 2) | Five people who aren't technical get help without instructions |
 | 7 | **The connector everywhere** | One program for Windows, Mac and Linux that passes the same tests on all three, with its own small window in our colours and in three languages. It says who can click, and has a large "Stop" |
@@ -347,11 +351,20 @@ Steps 2 and 3 are useful without the connector, so they can go online first.
 
 - Real people with a real phone, an iPhone, a Mac and Safari. So far only robots in Chrome, Edge and Firefox have used it.
 
-**What step 0 has left for step 4**
+**What step 4 has shown**
 
-- The question is still a plain Windows message box. It stays open when the page has already gone. A late "Yes" does nothing, but our own window has to close by itself.
-- The permission that browsers ask for (section 6) didn't appear, because the test page came from the same PC. It has to be tested with the page online.
-- Windows 10 and 11 on real PCs, and Unhand.
+- The whole way works on a real Windows with a real Edge: the page under its real address, the screen as Edge captures it, the browser's question about local programs, the connector's own window, a click on exactly the right pixel, and "¡Olé, señor!" in Notepad. This runs again after every change.
+- Three questions stand between a stranger and the mouse: on the page, in the browser, and in the window of the connector. The last one can't be pressed by any web page.
+- Chrome and Edge refuse the connection until the person allows it. If they press "Block" by mistake, the page says how to undo it, and goes on by itself.
+- The first whole runs clicked in the middle of the screen, and there was our own "Pause". So everything stopped, as it should.
+- Windows moves the pointer a moment after it is asked. Under load, the connector could have taken its own movement for the person's hand. It waits for it now.
+- Microsoft's own test for the Store passes. The package installs, opens through `bloodviewer:`, and leaves nothing behind when it is removed.
+
+**What step 4 has left**
+
+- Real people: a PC with Windows 10 and one with Windows 11 Home, two screens, screens at 125% and 150%, an iPhone, a Mac, and a phone with a Chinese keyboard.
+- Without the Store, Windows warns about the program, because nobody has signed it.
+- Unhand next to it (step 5).
 
 ## 14. How it is checked
 
