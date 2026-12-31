@@ -517,6 +517,13 @@ test("a phone can look closer, and holds sideways", async () => {
   await share(helper, open);
   const width = () => helper.evaluate(() => document.querySelector("#screen").getBoundingClientRect().width);
   assert.ok((await width()) <= PHONE.width);
+  const heights = await helper.evaluate(() =>
+    ["", "1920 × 1080"].map((words) => {
+      document.querySelector("#route").textContent = words;
+      return document.querySelector("#view").clientHeight;
+    }),
+  );
+  assert.equal(heights[0], heights[1], "nothing jumps when the numbers come");
   await helper.click("#zoom-button");
   assert.ok((await width()) > 2 * PHONE.width);
   assert.ok(await helper.evaluate(() => document.querySelector("#view").scrollLeft > 0), "it starts in the middle");
