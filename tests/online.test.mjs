@@ -7,7 +7,8 @@ import { readFileSync } from "node:fs";
 import { setTimeout as wait } from "node:timers/promises";
 import { test } from "node:test";
 import WebSocket from "ws";
-import { flowing, launch, meet, person, PHONE, until } from "./browser.mjs";
+import { flowing, launch, meet, person, PHONE, reachPrograms, share, spy, until } from "./browser.mjs";
+import { program } from "./program.mjs";
 
 const site = new URL(process.env.SITE ?? "https://bloodviewer.pages.dev");
 
@@ -60,5 +61,31 @@ test("a phone sees the screen of a computer", async () => {
     await helper.waitForFunction(() => document.querySelector("#watch-status").textContent.includes("ha pausado"));
   } finally {
     await browser.close();
+  }
+});
+
+test("a click from a phone reaches the small program, after the browser has asked", async () => {
+  const browser = await launch();
+  const app = await program();
+  try {
+    const helper = await person(browser, site, { size: PHONE });
+    await until(helper, "home");
+    const windows = `Object.defineProperty(Navigator.prototype, "userAgentData", { get: () => ({ platform: "Windows" }), configurable: true })`;
+    const { person: other } = await share(helper, (link) => person(browser, link, { before: [spy, windows] }));
+    await helper.click("#may-i");
+    await other.click("[data-when=asked] [data-do=allow]");
+    // This page comes from the internet, so a browser without a person says no at first.
+    if (site.hostname !== "127.0.0.1") await other.waitForFunction(() => /doesn’t let this page reach/.test(document.querySelector("#clicks-status").textContent));
+    await reachPrograms(other);
+    await app.met;
+    assert.equal(app.origin, site.origin);
+    app.yes();
+    await helper.waitForSelector("#watch[data-clicks]");
+    await helper.touchscreen.tap(195, 330);
+    for (let tries = 0; tries < 50 && app.of("button").length < 2; tries++) await wait(100);
+    assert.deepEqual(app.of("button"), [[0, 1], [0, 0]]);
+  } finally {
+    await browser.close();
+    await app.stop();
   }
 });

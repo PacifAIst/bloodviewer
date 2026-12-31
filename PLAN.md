@@ -353,7 +353,7 @@ Steps 2 and 3 are useful without the connector, so they can go online first.
 
 **What step 4 has shown**
 
-- The whole way works on a real Windows with a real Edge: the page under its real address, the screen as Edge captures it, the browser's question about local programs, the connector's own window, a click on exactly the right pixel, and "¡Olé, señor!" in Notepad. This runs again after every change.
+- The whole way works on a real Windows with a real Edge: the page under its real address, the screen as Edge captures it, the browser's question about local programs, the connector's own window, a click on exactly the right pixel, and "¡Olé, señor!" in Notepad. This runs again after every change. (The search of the start menu is switched off on GitHub's computers, so there the helper opens Notepad through the "Run" window.)
 - Three questions stand between a stranger and the mouse: on the page, in the browser, and in the window of the connector. The last one can't be pressed by any web page.
 - Chrome and Edge refuse the connection until the person allows it. If they press "Block" by mistake, the page says how to undo it, and goes on by itself.
 - The first whole runs clicked in the middle of the screen, and there was our own "Pause". So everything stopped, as it should.
