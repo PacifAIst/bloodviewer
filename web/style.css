@@ -145,7 +145,7 @@ button.big { min-height: 60px; font-size: 20px; }
 
 /* Whether the helper may click. */
 #clicks > button { width: 100%; }
-#clicks .box > div { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
+#clicks .box > div { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
 #clicks .box p { margin: 0; }
 #clicks .row { width: 100%; }
 #clicks .row .main { min-height: 52px; font-size: 17px; }
@@ -246,8 +246,24 @@ dialog::backdrop { background: #000c; }
 dialog[open] { animation: arrive var(--calm); }
 dialog form { display: flex; flex-direction: column; gap: 16px; }
 dialog h2 { font-size: 26px; }
+#strong[open] { display: flex; flex-direction: column; gap: 14px; }
+#strong { width: min(720px, calc(100vw - 24px)); font-size: 17px; }
+#strong ul { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+#strong li { padding-left: 16px; border-left: 3px solid var(--button); }
+#strong a { margin-left: 6px; }
+#strong b { display: block; color: var(--head); }
+button.link { display: inline-flex; min-height: 48px; margin: -12px 0; padding: 0 4px; background: none; border: 0; font-weight: 400; text-decoration: underline; text-underline-offset: 4px; }
 .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; }
 dialog label:not(.tick) { margin-bottom: 6px; font-weight: 600; }
+
+/* On a computer everything is 18% smaller, so that a step fits into the window without a bar at the side. Not while
+   the other screen is shown: that one is as large as possible. */
+@media (min-width: 920px) {
+  body:not([data-stage="watch"], .text) { zoom: .82; min-height: calc(100dvh / .82); }
+  #strong { width: 1000px; }
+  #strong ul { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 28px; }
+  dialog { max-height: calc(100dvh / .82 - 24px); }
+}
 
 @media (max-width: 600px) {
   body { font-size: 17px; }

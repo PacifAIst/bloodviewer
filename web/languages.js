@@ -38,7 +38,7 @@ const WORDS = {
     "创建一个链接发给对方。对方打开后，就能给你看屏幕。",
   ],
   "Nothing to install to see the screen": ["Nada que instalar para ver la pantalla", "看屏幕无需安装任何东西"],
-  "Encrypted from device to device": ["Cifrado de dispositivo a dispositivo", "设备之间全程加密"],
+  "Post-quantum encryption, from device to device": ["Cifrado poscuántico, de dispositivo a dispositivo", "后量子加密，设备之间全程保护"],
   "They can stop at any moment": ["Puede parar en cualquier momento", "对方随时可以停止"],
   "Do you need help yourself?": ["¿Eres tú quien necesita ayuda?", "需要帮助的是你吗？"],
   "Ask someone you trust to open this page and send you a link.": [
@@ -318,6 +318,38 @@ const WORDS = {
     "Windows protege esta ventana. Solo puede hacer clic la otra persona.",
     "Windows 保护了这个窗口，只有对方能点击。",
   ],
+
+  // How strong the encryption is
+  "Two locks at once": ["Dos cerraduras a la vez", "两把锁同时使用"],
+  "Every key is made with ML-KEM-1024, the largest size of the new post-quantum standard, and with X25519, the proven one. An attacker has to break both.": [
+    "Cada clave se crea con ML-KEM-1024, el tamaño más grande del nuevo estándar poscuántico, y con X25519, el de eficacia probada. Un atacante tendría que romper los dos.",
+    "每个密钥都同时用 ML-KEM-1024（新后量子标准的最大规格）和久经考验的 X25519 生成。攻击者必须把两者都攻破。",
+  ],
+  "The idea of X-Wing, one size larger": ["La idea de X-Wing, una talla más", "X-Wing 的思路，更大一号"],
+  "X-Wing also combines both kinds, with ML-KEM-768. We use the larger ML-KEM-1024 and our own published protocol.": [
+    "X-Wing también combina los dos tipos, con ML-KEM-768. Nosotros usamos ML-KEM-1024, más grande, y un protocolo propio y publicado.",
+    "X-Wing 同样结合两种算法，使用 ML-KEM-768。我们使用更大的 ML-KEM-1024 和自己公开的协议。",
+  ],
+  "New keys every two minutes": ["Claves nuevas cada dos minutos", "每两分钟更换密钥"],
+  "Old keys are erased. Screen, voice, clicks and messages each have their own key, sealed with ChaCha20-Poly1305.": [
+    "Las antiguas se borran. Pantalla, voz, clics y mensajes tienen cada uno su propia clave, sellados con ChaCha20-Poly1305.",
+    "旧密钥会被清除。屏幕、声音、点击和消息各有自己的密钥，并用 ChaCha20-Poly1305 加密。",
+  ],
+  "Layer on layer": ["Capa sobre capa", "层层加密"],
+  "All of this travels inside the encryption that browsers already have (DTLS), and our server only accepts TLS 1.3.": [
+    "Todo viaja además dentro del cifrado que ya llevan los navegadores (DTLS), y nuestro servidor solo acepta TLS 1.3.",
+    "所有内容还会在浏览器自带的加密（DTLS）中传输，我们的服务器只接受 TLS 1.3。",
+  ],
+  "Six digits against anyone in between": ["Seis números contra quien se ponga en medio", "六位数字防止中间人"],
+  "The secret in the link never reaches a server, and the digits you read aloud show that nobody sits in the middle.": [
+    "El secreto del enlace nunca llega a un servidor, y los números que se leen en voz alta demuestran que no hay nadie en medio.",
+    "链接中的密钥从不发送到服务器，读出的数字能证明中间没有别人。",
+  ],
+  "How strong is the encryption?": ["¿Cómo de fuerte es el cifrado?", "加密有多强？"],
+  "Made so that a future quantum computer can’t open today’s session either. There is no weaker mode.": ["Pensado para que tampoco un futuro ordenador cuántico pueda abrir la sesión de hoy. No existe un modo más débil.", "即使未来的量子计算机，也不应能打开今天的会话。没有更弱的模式。"],
+  "Open source, tested, and not yet reviewed by outside experts.": ["Código abierto y probado, aún sin revisión de expertos externos.", "开放源代码，经过测试，尚未经外部专家审查。"],
+  "Read every detail": ["Leer todos los detalles", "阅读全部细节"],
+  "Close": ["Cerrar", "关闭"],
 
   // Settings of the connection
   "Most people need nothing here. If two networks don’t let you connect, a TURN server passes everything on. It can’t read any of it. One of you is enough to have one.": [

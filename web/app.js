@@ -970,6 +970,8 @@ const ACTIONS = {
     $("settings").showModal();
   },
   close: () => $("settings").close(),
+  strong: () => $("strong").showModal(),
+  shut: () => $("strong").close(),
   test: async () => {
     const read = connection.fromForm();
     if (read.problem || !read.settings.turn) return say("test-result", read.problem ?? "Enter a server first.");
