@@ -74,7 +74,14 @@ test("a helper with a phone opens Notepad on a Windows PC, and writes into it", 
   assert.equal(track.displaySurface, "monitor");
 
   // The person allows it: on the page, in the browser, and in the window of the program.
+  // They are doing something else, so the small window has to bring them back to the question.
+  spawn("notepad.exe", { stdio: "ignore", detached: true }).unref();
+  await eventually(() => /notepad/i.test(inFront()), "something else in front");
   await helper.click("#may-i");
+  const small = await eventually(() => other.context().pages().find((page) => page !== other), "the small window");
+  await small.click("[data-do=front]");
+  await eventually(() => /asks something/.test(inFront()), `the question, not "${inFront()}"`);
+  execFileSync("taskkill", ["/F", "/IM", "notepad.exe"], { stdio: "ignore" });
   await other.click("[data-when=asked] [data-do=allow]");
   await other.waitForFunction(() => /reach the program|Looking for/.test(document.querySelector("#clicks-status").textContent));
   await reachPrograms(other);
@@ -96,12 +103,19 @@ test("a helper with a phone opens Notepad on a Windows PC, and writes into it", 
   const places = [];
   for (const [part, name] of [[0, "the middle"], [0.3, "to the right"]]) {
     await helper.touchscreen.tap(box.x + part * box.width, box.y);
-    await sleep(700);
-    const [x, y, width, height] = pointer();
-    places.push([x, y]);
+    const start = Date.now();
+    let place;
     // One pixel of the phone is several of the screen.
-    const most = (2 * width) / box.width;
-    assert.ok(Math.abs(x - (0.5 + part) * width) <= most && Math.abs(y - height / 2) <= most, `${name}: ${x}, ${y} of ${width} × ${height}`);
+    const there = () => {
+      const [x, y, width, height] = (place = pointer());
+      const most = (2 * width) / box.width;
+      return Math.abs(x - (0.5 + part) * width) <= most && Math.abs(y - height / 2) <= most;
+    };
+    await eventually(there, "", 6_000).catch(async () => {
+      const words = await Promise.all([helper.textContent("#watch-status"), other.textContent("#sharing-title"), other.evaluate(() => document.body.dataset.clicks)]);
+      assert.fail(`${name}: ${place} after ${Date.now() - start} ms. They say: ${words.join(" | ")}`);
+    });
+    places.push(place.slice(0, 2));
   }
   console.log(`# Two taps, two places: ${places.join(" and ")}`);
 
