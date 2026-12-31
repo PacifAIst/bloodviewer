@@ -13,6 +13,7 @@ export async function program({ screens = [[0, 1920, 1080]] } = {}) {
   await new Promise((resolve, reject) => server.once("listening", resolve).once("error", reject));
   let page = null;
   const it = {
+    gone: false,
     /** Everything but the signs of life, as `["button", 0, 1]`. */
     heard: [],
     alive: 0,

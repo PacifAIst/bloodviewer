@@ -29,11 +29,7 @@ const USER32 = `Add-Type -Namespace W -Name U -MemberDefinition '
 [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr FindWindowW(string c, string t);
 [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
 [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowTextW(IntPtr h, System.Text.StringBuilder s, int n);
-[DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr h, uint m, IntPtr w, IntPtr l);
 ' -ReferencedAssemblies System.Drawing.Primitives,System.Runtime.InteropServices; [void][W.U]::SetProcessDPIAware();`;
-const YES = 6;
-const press = (button) =>
-  shell(`${USER32} $h=[W.U]::FindWindowW('#32770','BloodViewer'); if($h -ne [IntPtr]::Zero){ [void][W.U]::PostMessageW($h,0x111,[IntPtr]${button},[IntPtr]0); 'pressed' }`) === "pressed";
 const pointer = () => JSON.parse(shell(`${USER32} $p=[System.Drawing.Point]::Empty; [void][W.U]::GetCursorPos([ref]$p); "[$($p.X),$($p.Y),$([W.U]::GetSystemMetrics(0)),$([W.U]::GetSystemMetrics(1))]"`));
 const inFront = () => shell(`${USER32} $s=New-Object Text.StringBuilder 300; [void][W.U]::GetWindowTextW([W.U]::GetForegroundWindow(),$s,300); $s.ToString()`);
 const clipboard = () => shell("Get-Clipboard -Raw");
@@ -73,7 +69,7 @@ test("a helper with a phone opens Notepad on a Windows PC, and writes into it", 
   console.log(`# The screen: "${track.label}", ${track.width} × ${track.height}, ${track.displaySurface}. The helper gets ${size.join(" × ")}`);
   assert.equal(track.displaySurface, "monitor");
 
-  // The person allows it: on the page, in the browser, and in the window of the program.
+  // The person allows it on the page and in the browser, and opens the program. That's all.
   // They are doing something else, so the small window has to bring them back to the question.
   spawn("notepad.exe", { stdio: "ignore", detached: true }).unref();
   await eventually(() => /notepad/i.test(inFront()), "something else in front");
@@ -87,10 +83,8 @@ test("a helper with a phone opens Notepad on a Windows PC, and writes into it", 
   await reachPrograms(other);
   const program = spawn(process.env.PROGRAM, { stdio: "ignore" });
   const ended = new Promise((resolve) => program.on("exit", resolve));
-  await other.waitForFunction(() => /The program is open/.test(document.querySelector("#clicks-status").textContent), null, { timeout: 20_000 });
-  assert.equal(await helper.isVisible("#keys"), false, "not before the yes");
-  await eventually(() => press(YES), "the window of the program");
   await helper.waitForSelector("#watch[data-clicks]");
+  assert.equal(shell(`${USER32} [W.U]::FindWindowW('#32770','BloodViewer') -eq [IntPtr]::Zero`), "True", "it has no window");
   assert.equal(await other.textContent("#sharing-title"), "Your helper can click and type");
 
   // A tap on the picture is a click at the same place of the screen. These two are on the drawing of the page, where
@@ -162,6 +156,14 @@ test("a helper with a phone opens Notepad on a Windows PC, and writes into it", 
   assert.deepEqual(pointer(), still);
   await other.evaluate(() => document.querySelector("section:not([hidden]) [data-do=pause]").click());
   await helper.waitForSelector("#watch:not([data-paused])");
+
+  // Only looking for a while, and then one yes is enough.
+  await helper.click("#enough");
+  await other.waitForSelector("[data-when=off]:not([hidden])");
+  await helper.click("#may-i");
+  await other.waitForSelector("[data-when=asked]:not([hidden])");
+  await other.evaluate(() => document.querySelector("[data-when=asked] [data-do=allow]").click());
+  await helper.waitForSelector("#watch[data-clicks]");
 
   // Stop, and the program is gone by itself.
   await other.evaluate(() => document.querySelector("section:not([hidden]) [data-do=stop]").click());

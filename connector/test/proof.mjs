@@ -34,8 +34,9 @@ const words = () => shell(`${USER32} [Console]::OutputEncoding=[Text.Encoding]::
 const windows = () => Number(shell(`${USER32} if([W.U]::FindWindowW('#32770','BloodViewer') -eq [IntPtr]::Zero){0}else{1}`));
 const YES = 6, NO = 7;
 
-function start() {
-  const child = spawn(exe, { stdio: "ignore" });
+/** With "--from-page", as an installed program that a page has opened. Without it, as somebody who opens it by hand. */
+function start(...words) {
+  const child = spawn(exe, words, { stdio: "ignore" });
   child.ended = new Promise((r) => child.on("exit", (code) => { child.code = code; r(code); }));
   return child;
 }
@@ -73,9 +74,8 @@ try {
     const app = start();
     await sleep(700);
     const tab = await open(ours);
-    must(await title(tab, "asked"), "Our page is let in");
-    must(press(YES) === "pressed", "The person says yes");
-    must(await title(tab, "allowed"), "The page hears that it may go on");
+    must(await title(tab, "allowed"), "Whoever opens it by hand has said yes");
+    must(windows() === 0, "There is no window at all");
     return { app, tab };
   };
   const heard = (tab) => tab.evaluate(() => window.heard);
@@ -91,7 +91,12 @@ try {
   must(!(await knock("x".repeat(9000))).includes("101"), "A flood is refused");
   must(await title(await open("https://evil.example/"), "refused"), "Another site in a real browser is refused");
 
-  // 2. Nobody came for a while, so it says what it is. Then our page comes, and the person says no.
+  // 2. Nobody came for a while, so it says what it is. Then our page comes, and the person says no. A page has opened
+  // this one, so it asks.
+  app.kill();
+  await app.ended;
+  app = start("--from-page");
+  await sleep(4000);
   must(words().startsWith("BloodViewer is ready."), "Without a page, the program says what it is for");
   const no = await open(ours);
   must(await title(no, "asked"), "Our page reaches the connector from a real browser");
@@ -101,6 +106,14 @@ try {
   let [x, y] = pointer();
   must(x === 5 && y === 5, `The pointer hasn't moved (${x}, ${y})`);
   await no.close();
+  app = start("--from-page");
+  await sleep(700);
+  const yes = await open(ours);
+  must(await title(yes, "asked"), "It asks again next time");
+  must(press(YES) === "pressed", "The person says yes");
+  must(await title(yes, "allowed"), "The page hears that it may go on");
+  await yes.close();
+  must((await within(app.ended, 5000)) === 0, "And it ends with the page");
 
   // 3. The person says yes. A window writes down everything that arrives.
   const file = `${process.env.RUNNER_TEMP ?? process.env.TEMP}\\watched.json`;
@@ -173,7 +186,7 @@ try {
 
   // 6. The page leaves while the question is still open. The question goes with it.
   park();
-  app = start();
+  app = start("--from-page");
   await sleep(700);
   const gone = await open(ours);
   must(await title(gone, "asked"), "Our page is let in again");
@@ -182,7 +195,7 @@ try {
   must((await within(app.ended, 5000)) === 0 && windows() === 0, "The page leaves, and the question disappears");
 
   // 7. Whoever doesn't wait for the answer is not our page.
-  app = start();
+  app = start("--from-page");
   await sleep(700);
   const hasty = await open(ours);
   must(await title(hasty, "asked"), "Our page is let in once more");

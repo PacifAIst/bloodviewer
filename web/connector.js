@@ -67,6 +67,11 @@ export class Connector {
     this.#tell("allowed");
   }
 
+  /** Whether the person has let the program in. It stays that way until one of both leaves. */
+  get allowed() {
+    return this.#allowed;
+  }
+
   get screens() {
     return this.#screens.length;
   }
@@ -122,15 +127,15 @@ export class Connector {
   }
 }
 
-/** Whether somebody has told the browser that this page may not reach the program. */
-export async function forbidden() {
-  // The second name is the older one.
+/** Whether this page may reach the program: "granted", "denied", or "prompt" if the browser is going to ask. */
+export async function permission() {
+  // The second name is the older one. Browsers that know neither don't ask.
   for (const name of ["loopback-network", "local-network-access"]) {
     try {
-      return (await navigator.permissions.query({ name })).state === "denied";
+      return (await navigator.permissions.query({ name })).state;
     } catch {}
   }
-  return false;
+  return "granted";
 }
 
 /** The program exists for Windows only. Browsers tell the system in one of two ways. */

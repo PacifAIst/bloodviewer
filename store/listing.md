@@ -32,7 +32,7 @@ This small program needs a web browser and the free page bloodviewer.pages.dev. 
 
 BloodViewer is remote help with one link. The person who helps you sends you a link, you open it in your browser, and they see your screen. If they also have to click for you, this program lets them, but only after your yes.
 
-• You say yes in its own window, every time. No web page can press that button.
+• Nothing happens without your yes. If a web page has opened the program, it asks again in its own window, and no web page can press that button.
 • Move your mouse, and the hand of your helper stops. Yours always comes first.
 • "Stop" and "Pause" stay on top of everything.
 • It ends together with the session. It never starts with your PC, saves nothing and never connects to the internet.
@@ -56,7 +56,7 @@ Este pequeño programa necesita un navegador y la página gratuita bloodviewer.p
 
 BloodViewer es ayuda a distancia con un enlace. Quien te ayuda te envía un enlace, lo abres en tu navegador y ve tu pantalla. Si además tiene que hacer clic por ti, este programa se lo permite, pero solo después de que digas que sí.
 
-• Dices que sí en su propia ventana, cada vez. Ninguna página web puede pulsar ese botón.
+• No pasa nada sin que digas que sí. Si el programa lo ha abierto una página web, vuelve a preguntar en su propia ventana, y ninguna página puede pulsar ese botón.
 • Mueve tu ratón y la mano de quien te ayuda se detiene. La tuya siempre manda.
 • «Parar» y «Pausar» están siempre encima de todo.
 • Se cierra con la sesión. Nunca arranca con el PC, no guarda nada y nunca se conecta a internet.
@@ -80,7 +80,7 @@ BloodViewer es ayuda a distancia con un enlace. Quien te ayuda te envía un enla
 
 BloodViewer 用一个链接实现远程协助。帮助你的人发给你一个链接，你在浏览器中打开，对方就能看到你的屏幕。如果还需要对方替你点击，这个程序可以做到，但必须先得到你的同意。
 
-• 每次都要在它自己的窗口中同意，任何网页都无法按下那个按钮。
+• 没有你的同意，什么都不会发生。如果程序是由网页打开的，它会在自己的窗口中再次询问，任何网页都无法按下那个按钮。
 • 你一移动鼠标，对方的操作就会停下，始终以你为先。
 • “停止”和“暂停”始终在最上层。
 • 随会话一起结束。从不随电脑启动，不保存任何内容，也从不连接互联网。
@@ -94,17 +94,17 @@ BloodViewer 用一个链接实现远程协助。帮助你的人发给你一个�
 
 ## Why the package needs `runFullTrust`
 
-> BloodViewer is an ordinary Win32 program of about 0.5 MB. It uses SendInput from user32.dll to move the pointer, click and type for a helper, after the user has said yes in a message box that the program shows itself. SendInput isn't available without runFullTrust. The program has no driver, no service, no autostart and no administrator rights, reads and writes no files, and listens only on 127.0.0.1, where it accepts exactly one page: https://bloodviewer.pages.dev.
+> BloodViewer is an ordinary Win32 program of about 0.5 MB. It uses SendInput from user32.dll to move the pointer, click and type for a helper, after the user has said yes on the page and has opened the program. If the page has opened it through a link, the program asks once more in a message box of its own. SendInput isn't available without runFullTrust. The program has no driver, no service, no autostart and no administrator rights, reads and writes no files, and listens only on 127.0.0.1, where it accepts exactly one page: https://bloodviewer.pages.dev.
 
 ## Notes for the testers
 
 > You need two browser windows, for example Edge on the test PC and Chrome on a phone or on a second PC. No account and no password are needed.
 >
 > 1. Second device: open https://bloodviewer.pages.dev, press "Help someone", and copy the link.
-> 2. Test PC: open the link in Edge or Chrome. Press "Someone I know, or chose myself", then "Share my screen", and choose the entire screen.
+> 2. Test PC: open the link in Edge or Chrome. Press "Someone I know, or chose myself", and choose the entire screen.
 > 3. The second device shows six digits. Type them on the test PC. Now the second device sees the screen.
 > 4. Second device: press "Click for them". Test PC: press "Yes, let them". If the browser asks about other programs on this device, press "Allow".
-> 5. Test PC: start BloodViewer. It asks "Let your helper click and type on this computer?" Press Yes.
+> 5. Test PC: start BloodViewer from the start menu. It shows no window, because the page shows everything.
 > 6. The second device can click and type now. Move the mouse of the test PC: the helper stops for two seconds.
 > 7. Press "Stop sharing". The program ends by itself.
 >

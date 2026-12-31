@@ -1,7 +1,11 @@
 // Copyright (C) 2026 Manuel Herrador Muñoz
 // SPDX-License-Identifier: AGPL-3.0-only
 
-/// Waits for our page, asks the person, and obeys until the page is gone.
+/// Waits for our page, and obeys until the page is gone.
+///
+/// Whoever opens this program by hand has just said yes on the page, and opening it is the second yes, which no
+/// web page can give. But a page can open an installed program through a link. Then the link brings an argument
+/// (store/AppxManifest.xml), and we ask in a window of our own.
 namespace bloodviewer
 
 priv const SECOND: u64 = 1_000_000_000
@@ -17,7 +21,7 @@ priv const SILENCE: u64 = 10 * SECOND
 priv const PATIENCE: u64 = 120 * SECOND
 
 pub fn main() -> u8 {
-    provide { std.sys.Net.Live, std.sys.Poll.Live, std.sys.Clock.Live, std.tasks.PoolTasks, User32, WindowsDesk } {
+    provide { std.sys.Net.Live, std.sys.Poll.Live, std.sys.Clock.Live, std.sys.SystemEnv, std.tasks.PoolTasks, User32, WindowsDesk } {
         let _ = try run()
         // Whatever window is still open belongs to a session that is over.
         end_now()
@@ -25,14 +29,15 @@ pub fn main() -> u8 {
     }
 }
 
-priv fn run() needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.tasks.Tasks, User32, Desk } fails { std.sys.IoError } {
+priv fn run() needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Env, std.tasks.Tasks, User32, Desk } fails { std.sys.IoError } {
     let tongue = speaks()
     let page = wait_for_page(tongue)?
     defer std.sys.Net.close_quiet(move page)
     // Nobody is listening any more, so there can't be a second page.
     let line = Line.new(page)?
     defer { let _ = try std.sys.Poll.close(mut line.poller) }
-    if !ask(page, mut line, tongue) { return }
+    let by_link = std.os.args().len() > 0
+    if by_link && !ask(page, mut line, tongue) { return }
     let hand = Hand.new()
     defer hand.let_go()
     std.sys.Net.send(page, welcome(hand.screens))?

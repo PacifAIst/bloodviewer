@@ -180,8 +180,8 @@ The part that holds the keys enforces this table, not the page. So these hold ev
 - A click that comes before the right code is thrown away, and its number is used up. Nobody can keep it and
   deliver it later.
 
-The right code is not a permission to click. That is a second question to the person, and the small program asks a
-third one in its own window. No web page can press "Yes" there.
+The right code is not a permission to click. That takes two more things from the person: a yes on the page, and one
+outside of it, where no web page can reach. See section 8.
 
 ## 7. The six digits
 
@@ -217,7 +217,12 @@ To click and type, the page of the person needs a small program on the same PC (
 `ws://127.0.0.1:47816/1`, which no other device can reach, and knows no secrets: the keys stay in the browser.
 
 - It accepts one connection, and only if its `Host` is that address and its `Origin` is `https://bloodviewer.pages.dev`.
-- Then it asks the person. A wish that comes before the answer ends the program.
+- **The yes outside of the page.** Whoever opens the program by hand has given it by doing so. If a page has opened an
+  installed program through a `bloodviewer:` link, the program asks in a window of its own, every time. It learns of
+  the link by an argument that comes from the package and not from the page. A wish that comes before the answer ends
+  the program.
+- It stays until the session ends. If the person takes the mouse back, the page holds back all wishes, and one yes on the
+  page is enough to go on.
 - Everything is binary, in one piece and at most 16 bytes long. Anything unknown ends the program, too.
 
 | Page to program | | From the helper |
@@ -232,7 +237,7 @@ To click and type, the page of the person needs a small program on the same PC (
 
 | Program to page | |
 |---|---|
-| `01`, then `number 1 ‖ width 2 ‖ height 2` for each screen | The person has said yes |
+| `01`, then `number 1 ‖ width 2 ‖ height 2` for each screen | Go ahead |
 | `02`, `03` | The person uses the mouse, so the helper rests; two quiet seconds have passed |
 | `04` | Windows didn't let us click there |
 

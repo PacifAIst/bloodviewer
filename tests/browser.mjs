@@ -86,11 +86,12 @@ export async function reachPrograms(page, setting = "granted") {
   await root.send("Browser.setPermission", { permission: { name: "loopback-network" }, setting, origin: new URL(page.url()).origin, browserContextId });
 }
 
-/** The person says that they know the helper. */
+/** The person says that they know the helper, and shares the screen. */
 export async function known(page) {
   await until(page, "question");
+  // With this click, the browser asks for the screen.
   await page.click("[data-do=known]");
-  await until(page, "asked");
+  await page.waitForFunction(() => document.body.dataset.stage !== "question");
 }
 
 /** The helper makes a link, and the person opens it and shares the screen. */
@@ -100,7 +101,6 @@ export async function ring(helper, open) {
   const link = await helper.inputValue("#link");
   const person = await open(link);
   await known(person);
-  await person.click("[data-do=screen]");
   return { person, link };
 }
 

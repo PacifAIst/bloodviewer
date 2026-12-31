@@ -90,7 +90,7 @@ const picture = (helper) =>
 /** Nearly the same place: half a pixel of the picture is 40 of 65,535. */
 const near = ([, x, y], [wantedX, wantedY]) => Math.abs(x - wantedX * 65_535) < 120 && Math.abs(y - wantedY * 65_535) < 160;
 
-test("the helper asks, the person says yes twice, and then the helper can click", async () => {
+test("the helper asks, the person says yes and opens the program, and then the helper can click", async () => {
   const { helper, other } = await session();
   assert.equal(await title(other), "Your helper sees your screen");
   await helper.click("#may-i");
@@ -376,28 +376,43 @@ test("pausing stops the clicks, too", async () => {
   await heard(["button", 0, 1], ["button", 0, 0]);
 });
 
-test("both can end the clicks, and the screen stays", async () => {
+test("both can end the clicks, and then it's one yes again", async () => {
   const { helper, other } = await clicking();
+  const nothing = async () => {
+    await helper.waitForSelector("#watch:not([data-clicks])");
+    await eventually(() => app.of("let go").length > 0, "all keys are up");
+    app.forget();
+    await helper.mouse.click(400, 300);
+    await helper.waitForTimeout(300);
+    assert.deepEqual(app.heard, []);
+  };
   await other.click("[data-when=on]");
-  await helper.waitForSelector("#watch:not([data-clicks])");
-  assert.equal(await status(helper), "You can only look now.");
-  await eventually(() => app.gone, "the program is left alone");
+  await helper.waitForFunction(() => document.querySelector("#watch-status").textContent === "You can only look now.");
+  await nothing();
   assert.equal(await title(other), "Your helper sees your screen");
-  await app.stop();
   await flowing(helper);
 
-  // And once more, from the beginning.
+  // The program is still open, so there is nothing to look for, and nothing else to allow.
+  app.say(2);
   await helper.click("#may-i");
+  assert.equal(await status(helper), "Asked. They have to say yes on their computer.");
   await other.click("[data-when=asked] [data-do=allow]");
-  app = await program();
-  await app.met;
-  app.yes();
   await helper.waitForSelector("#watch[data-clicks]");
+  await helper.waitForFunction(() => /They are using the mouse/.test(document.querySelector("#watch-status").textContent));
+  app.say(3);
+  await helper.mouse.click(400, 300);
+  await heard(["button", 0, 1], ["button", 0, 0]);
+  assert.equal(app.gone, false);
+
   await helper.click("#enough");
-  await eventually(() => app.gone, "the program is left alone");
   await other.waitForSelector("[data-when=off]:not([hidden])");
+  await nothing();
   assert.equal(await stage(other), "sharing");
   assert.equal(await helper.evaluate(() => document.querySelector("#view").classList.contains("clickable")), false);
+  await other.click("[data-when=off]");
+  await helper.waitForSelector("#watch[data-clicks]");
+  await other.click("section:not([hidden]) [data-do=stop]");
+  await eventually(() => app.gone, "it ends with the session");
 });
 
 test("when the session ends, so does the program", async () => {

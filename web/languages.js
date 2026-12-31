@@ -107,12 +107,15 @@ const WORDS = {
     "按错了吗？请向你认识的人要一个新的链接，这个链接不会再打开。",
   ],
   "Show your screen to your helper": ["Enseña tu pantalla a quien te ayuda", "给帮助你的人看你的屏幕"],
+  "Close your bank and your email first. Your helper will see everything on your screen.": [
+    "Cierra antes tu banco y tu correo. Quien te ayuda verá todo lo que haya en tu pantalla.",
+    "请先关闭网上银行和邮箱。帮助你的人会看到你屏幕上的一切。",
+  ],
   "Close your bank and your email first": ["Cierra antes tu banco y tu correo", "请先关闭网上银行和邮箱"],
   "Your helper will see everything on your screen. You can pause or stop at any moment.": [
     "Quien te ayuda verá todo lo que haya en tu pantalla. Puedes pausar o parar en cualquier momento.",
     "帮助你的人会看到你屏幕上的一切。你随时可以暂停或停止。",
   ],
-  "Press the red button.": ["Pulsa el botón rojo.", "按下红色按钮。"],
   "Choose the entire screen, and click on its picture.": ["Elige toda la pantalla y haz clic en su imagen.", "选择“整个屏幕”，再点击它的图片。"],
   "Press “Share”.": ["Pulsa «Compartir».", "点击“分享”。"],
   "Share my screen": ["Compartir mi pantalla", "共享我的屏幕"],
@@ -263,13 +266,11 @@ const WORDS = {
   "Yes, let them": ["Sí, dejarle", "同意"],
   No: ["No", "不同意"],
   Answer: ["Responder", "回答"],
-  "Open the small program BloodViewer": ["Abre el pequeño programa BloodViewer", "打开小程序 BloodViewer"],
-  "If your browser asks whether this page may reach other programs, press “Allow”.": [
-    "Si tu navegador pregunta si esta página puede acceder a otros programas, pulsa «Permitir».",
-    "如果浏览器询问是否允许此页面访问其他程序，请按“允许”。",
+  "Now open BloodViewer on this computer": ["Ahora abre BloodViewer en este ordenador", "现在在这台电脑上打开 BloodViewer"],
+  "If your browser asks about other programs, press “Allow”. It asks only the first time.": [
+    "Si tu navegador pregunta por otros programas, pulsa «Permitir». Solo pregunta la primera vez.",
+    "如果浏览器询问是否访问其他程序，请按“允许”。只在第一次询问。",
   ],
-  "Open “BloodViewer” on this computer.": ["Abre «BloodViewer» en este ordenador.", "在这台电脑上打开“BloodViewer”。"],
-  "Press “Yes” in its window.": ["Pulsa «Sí» en su ventana.", "在它的窗口中按“是”。"],
   "Looking for the program…": ["Buscando el programa…", "正在寻找程序…"],
   "The program is open. Press “Yes” in its window.": ["El programa está abierto. Pulsa «Sí» en su ventana.", "程序已打开。请在它的窗口中按“是”。"],
   "Your browser doesn’t let this page reach the program. Press the symbol next to the address, and allow it there.": [

@@ -36,6 +36,12 @@ const title = (page) => page.textContent("#over-title");
 /** Browsers say this about the made-up screen, not about the page. */
 const real = (problems) => problems.filter((text) => !/camera is not allowed/.test(text));
 const wrong = (code) => (code === "000 000" ? "111 111" : "000 000");
+/** Somebody who presses "Cancel" when the browser asks for the screen, as long as `declined` is there. */
+const declines = () => {
+  window.declined = true;
+  const real = navigator.mediaDevices.getDisplayMedia.bind(navigator.mediaDevices);
+  navigator.mediaDevices.getDisplayMedia = (wish) => (window.declined ? Promise.reject(new DOMException("Permission denied", "NotAllowedError")) : real(wish));
+};
 const live = (page) => page.evaluate(() => window.seen.screens.filter((track) => track.readyState === "live").length);
 
 test("a phone sees the screen of a computer, and nobody in between can read anything", async () => {
@@ -146,7 +152,6 @@ test("everybody can stop, and nothing goes on", async () => {
     // The link has done its work. Whoever finds it later is alone in the room.
     const late = await open(link);
     await known(late);
-    await late.click("[data-do=screen]");
     await until(late, "waiting");
     await late.waitForTimeout(500);
     assert.equal(await stage(late), "waiting");
@@ -158,7 +163,6 @@ test("a third person is sent away, and the session goes on", async () => {
   const { link } = await share(helper, open);
   const third = await open(link);
   await known(third);
-  await third.click("[data-do=screen]");
   await until(third, "over");
   assert.equal(await title(third), "Two people are here already");
   assert.equal(await live(third), 0);
@@ -184,10 +188,9 @@ test("loading the page again doesn't lose the link", async () => {
   await until(helper, "link");
   assert.equal(await helper.inputValue("#link"), link);
   const other = await open(link);
-  await known(other);
+  await until(other, "question");
   await other.reload();
   await known(other);
-  await other.click("[data-do=screen]");
   await Promise.all([until(helper, "code"), until(other, "type")]);
 });
 
@@ -196,14 +199,13 @@ test("whoever leaves before the code can come back", async () => {
   await helper.click("[data-do=invite]");
   await until(helper, "link");
   const link = await helper.inputValue("#link");
-  const first = await open(link);
+  const first = await open(link, { before: declines });
   await known(first);
-  await first.click("[data-do=home]");
+  await first.click("section:not([hidden]) [data-do=home]");
   await until(first, "home");
   assert.equal(await stage(helper), "link");
   const other = await open(link);
   await known(other);
-  await other.click("[data-do=screen]");
   await Promise.all([until(helper, "code"), until(other, "type")]);
 });
 
@@ -345,11 +347,9 @@ test("somebody in between, with the link and the server in their hands, sees not
   await until(falseHelper, "link");
   const other = await open(link, { before: detour });
   await known(other);
-  await other.click("[data-do=screen]");
   await Promise.all([until(falseHelper, "code"), until(other, "type")]);
   const falsePerson = await open(link);
   await known(falsePerson);
-  await falsePerson.click("[data-do=screen]");
   await Promise.all([until(helper, "code"), until(falsePerson, "type")]);
 
   // The real helper reads the real digits aloud, over the phone.
@@ -402,14 +402,15 @@ test("someone who doesn't want to share is not asked again", async () => {
   await helper.click("[data-do=invite]");
   await until(helper, "link");
   const other = await open(await helper.inputValue("#link"), {
-    before: () => {
-      navigator.mediaDevices.getDisplayMedia = () => Promise.reject(new DOMException("Permission denied", "NotAllowedError"));
-    },
+    before: declines,
   });
   await known(other);
-  await other.click("[data-do=screen]");
   await other.waitForFunction(() => /Nothing was shared/.test(document.querySelector("#asked-status").textContent));
   assert.equal(await stage(other), "asked");
+  // They change their mind, and the button is still there.
+  await other.evaluate(() => (window.declined = false));
+  await other.click("[data-do=screen]");
+  await until(helper, "code");
 });
 
 test("networks that block direct ways are explained", async () => {

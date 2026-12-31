@@ -52,10 +52,10 @@ No QR code: whoever opens the link shares a screen, so it is always a computer, 
 
 **The person who needs help**
 
-1. Opens the link and answers the scam question (section 5).
-2. Presses "Share my screen" and picks the whole screen.
+1. Opens the link and answers the scam question (section 5). The browser asks at once which screen to share.
+2. Picks the whole screen.
 3. Types the six digits that the helper reads out. **Now the helper sees the screen. Nothing was installed.**
-4. Only if the helper has to click: presses "Allow control", gets the connector and says yes.
+4. Only if the helper has to click: says yes on the page and opens the connector. If they take the mouse back, the next time takes one yes.
 
 "Stop" is on screen the whole time. **Voice** is a "Talk" button that is off until somebody presses it. The helper is heard from the start, to read the digits aloud, and the person only after the right code. There is no webcam: people need to see the screen, and a scammer could use one against them.
 
@@ -129,7 +129,7 @@ One program, one job, about 1,000 lines. Few enough to read in an evening.
 
 - It listens on `127.0.0.1` only, so no other device can reach it. The page connects with a WebSocket.
 - **Only our page:** it checks the `Origin` and `Host` of the connection against our exact address, accepts one connection, and refuses everything else.
-- **Only with a yes:** it shows its own window, "Let this session use your mouse and keyboard?", which no web page can press.
+- **Only with a yes outside of the page:** opening the connector by hand is that yes, and it shows no window. If the page has opened it through a link, it asks in its own window, which no web page can press.
 - **Only for now:** page closed, connection lost or 10 seconds of silence means it lets go of all keys and ends.
 
 Chrome, Edge and Firefox ask the person before a page may reach a program on the same PC. The page explains this one click before it appears. Safari doesn't allow the connection at all, so on a Mac the person who shares uses Chrome, Edge or Firefox.
@@ -225,7 +225,7 @@ The design follows [UI UX Pro Max](https://github.com/nextlevelbuilder/ui-ux-pro
 - Checked at 375, 768, 1024 and 1440 px.
 - Fonts come from our own site. Nothing is loaded from anyone else.
 - English, Spanish and Chinese from the first day (done in step 2, `web/languages.js`). Each side sees the language of its own browser, and a menu changes it.
-- **Donate** button on the first and last page, in the connector's window and in the README, to the [same page](https://whydonate.com/fundraising/support-100-free-open-source-github-repositories) as the other projects. Not during a session. The Store allows donations through a secure payment page of somebody else. If its testers object to the button in the connector, it stays on the page.
+- **Donate** button on the first and last page and in the README, to the [same page](https://whydonate.com/fundraising/support-100-free-open-source-github-repositories) as the other projects. Not during a session. The Store allows donations through a secure payment page of somebody else.
 
 ## 10. Super light
 
@@ -240,7 +240,7 @@ Limits that the build checks. If one is broken, the build fails.
 | From link to first picture, on a normal line | 5 s | |
 | Click to visible result, same network | 100 ms | |
 
-Its own window (step 7) will make the connector a little larger, so 1 MB stays the limit. The numbers come from Windows Server 2025 at GitHub.
+The numbers come from Windows Server 2025 at GitHub.
 
 **The comparison is our advertisement, so it has to be right.** Sizes of Windows downloads, as other websites reported them in 2026:
 
@@ -316,7 +316,7 @@ Plus VAT. **Only helpers count.** The people who are helped are always free, and
 | 4 | **Control on Windows** | **Done, 31 December 2026,** except for sending it to the Store, which needs the author's account. On a real Windows, a helper with a phone opens Notepad and writes "¡Olé, señor!" |
 | 5 | **Attack it** | See section 14 |
 | 6 | **Look, with UI UX Pro Max** (done early, right after step 2) | Five people who aren't technical get help without instructions |
-| 7 | **The connector everywhere** | One program for Windows, Mac and Linux that passes the same tests on all three, with its own small window in our colours and in three languages. It says who can click, and has a large "Stop" |
+| 7 | **The connector everywhere** | One program for Windows, Mac and Linux that passes the same tests on all three. No window of its own beyond what is there now: the page already says who can click, and has "Stop" on top of everything. The page opens an installed connector by itself |
 | 8 | **Launch** | Page online, connector in the Store and in winget, README with a 15-second film. Our own measurements for the comparison are published |
 
 Steps 2 and 3 are useful without the connector, so they can go online first.
@@ -354,7 +354,8 @@ Steps 2 and 3 are useful without the connector, so they can go online first.
 **What step 4 has shown**
 
 - The whole way works on a real Windows with a real Edge: the page under its real address, the screen as Edge captures it, the browser's question about local programs, the connector's own window, a click on exactly the right pixel, and "¡Olé, señor!" in Notepad. This runs again after every change. (The search of the start menu is switched off on GitHub's computers, so there the helper opens Notepad through the "Run" window.)
-- Three questions stand between a stranger and the mouse: on the page, in the browser, and in the window of the connector. The last one can't be pressed by any web page.
+- The first version had a question on the page, one in the browser and one in the window of the connector. The author tried it: too many. Now the connector asks only if a page has opened it. Without that question, a changed page could open an installed connector and use the mouse of everybody who has ever let it.
+- The browser asks only the first time. The question for the screen comes right after the scam question, without a button in between.
 - Chrome and Edge refuse the connection until the person allows it. If they press "Block" by mistake, the page says how to undo it, and goes on by itself.
 - The first whole runs clicked in the middle of the screen, and there was our own "Pause". So everything stopped, as it should.
 - Windows moves the pointer a moment after it is asked. Under load, the connector could have taken its own movement for the person's hand. It waits for it now.
@@ -363,7 +364,7 @@ Steps 2 and 3 are useful without the connector, so they can go online first.
 **What step 4 has left**
 
 - Real people: a PC with Windows 10 and one with Windows 11 Home, two screens, screens at 125% and 150%, an iPhone, a Mac, and a phone with a Chinese keyboard.
-- Without the Store, Windows warns about the program, because nobody has signed it.
+- Without the Store, Windows warns about the program, because nobody has signed it. Some programs that unpack a zip lose the mark for this warning, so not everybody sees it.
 - Unhand next to it (step 5).
 
 ## 14. How it is checked

@@ -6,7 +6,7 @@
 //
 // This file asks and shows. The rules about who may see what, and when, are kept with the keys: crates/bv-crypto.
 import { Call } from "./call.js";
-import { Connector, forbidden, onWindows } from "./connector.js";
+import { Connector, onWindows, permission } from "./connector.js";
 import { Control, touches } from "./control.js";
 import { Keys } from "./keys.js";
 import * as languages from "./languages.js";
@@ -197,6 +197,7 @@ function leave() {
   link = null;
   keep(null);
   clicksOff();
+  leaveProgram();
   hasKey = trusted = paused = resting = false;
   tip = null;
   refusals = 0;
@@ -563,10 +564,14 @@ function heardFromHelper(what) {
   if (what === OTHER_SCREEN && clicks === "on") connector.next();
 }
 
-/** Person: yes. From here on the browser asks, and then the program itself. */
-function allowClicks() {
-  if (!trusted || link.helper || connector) return;
+/** Person: yes. The second yes is to open the program, or to press "Yes" there if a page has opened it. */
+async function allowClicks() {
+  if (!trusted || link.helper || clicks === "on") return;
+  // It's still open from the last time.
+  if (connector?.allowed) return beginClicks();
+  if (connector) return;
   clicks = "looking";
+  $("first-time").hidden = (await permission()) === "granted";
   say("clicks-status", "Looking for the program…");
   const mine = (connector = new Connector((what) => tell(() => (connector === mine ? fromConnector(what) : null))));
   drawPaused();
@@ -578,20 +583,34 @@ function fromConnector(what) {
       clicks = "found";
       return say("clicks-status", "The program is open. Press “Yes” in its window.");
     case "allowed":
-      if (!connector.choose(screen)) {
-        refuseClicks(1);
-        return note("To let them click, share your entire screen. Stop, and ask for a new link.");
-      }
-      clicks = "on";
-      if (paused) connector.letGo();
-      tellThem(CLICK, connector.screens);
-      return drawPaused();
+      if (connector.choose(screen)) return beginClicks();
+      leaveProgram();
+      refuseClicks(1);
+      return note("To let them click, share your entire screen. Stop, and ask for a new link.");
     case "gone":
       if (clicks === "on") note("The program has ended. Your helper can only look now.");
-      return refuseClicks(0);
+      leaveProgram();
+      // Somebody may just be answering a new question of the helper.
+      return clicks === "off" || clicks === "asked" ? null : refuseClicks(0);
     default:
-      return tellThem({ resting: RESTING, free: FREE, blocked: BLOCKED }[what]);
+      if (what !== "blocked") resting = what === "resting";
+      return clicks === "on" ? tellThem({ resting: RESTING, free: FREE, blocked: BLOCKED }[what]) : null;
   }
+}
+
+/** Person: from now on, the helper can click. */
+function beginClicks() {
+  clicks = "on";
+  if (paused) connector.letGo();
+  tellThem(CLICK, connector.screens);
+  // The hand that has just pressed "Yes" may still be moving.
+  if (resting) tellThem(RESTING);
+  drawPaused();
+}
+
+function leaveProgram() {
+  connector?.leave();
+  connector = null;
 }
 
 /** Person: no, or not any more. */
@@ -606,11 +625,11 @@ function refuseClicks(why = 0) {
   }
 }
 
-/** Both: nobody clicks any more. */
+/** Both: nobody clicks any more. A program that was let in stays until the session ends, so that it's one click again. */
 function clicksOff() {
   clicks = "off";
-  connector?.leave();
-  connector = null;
+  if (connector?.allowed) connector.letGo();
+  else leaveProgram();
   stopClicks();
   delete document.body.dataset.clicks;
 }
@@ -619,6 +638,7 @@ function clicksOff() {
 function mayI() {
   if (!trusted || !link.helper || clicks !== "off") return;
   clicks = "asked";
+  tip = null;
   tellThem(MAY_I);
   drawWatch();
 }
@@ -643,7 +663,7 @@ function stopClicks() {
   if (link?.helper) clicks = "off";
   control?.stop();
   control = null;
-  resting = false;
+  if (!connector) resting = false;
   if (stage() === "watch") drawWatch();
 }
 
@@ -743,9 +763,9 @@ function drawWatch() {
     [lost !== null, "The connection is lost. Looking for a new way…"],
     [paused, "They have paused. You see their screen again when they press “Go on”."],
     [$("screen").readyState < 2, "Here comes their screen…"],
+    [resting, "They are using the mouse. Wait a moment."],
     [tip, tip?.words],
     [clicks === "asked", "Asked. They have to say yes on their computer."],
-    [resting, "They are using the mouse. Wait a moment."],
   ].find(([is]) => is);
   say("watch-status", words?.[1] ?? "");
 }
@@ -778,7 +798,7 @@ async function second() {
     connector.tick();
     if (clicks === "looking") {
       const blocked = "Your browser doesn’t let this page reach the program. Press the symbol next to the address, and allow it there.";
-      say("clicks-status", (await forbidden()) ? blocked : "Looking for the program…");
+      say("clicks-status", (await permission()) === "denied" ? blocked : "Looking for the program…");
     }
   }
   if (!call || !hasKey) return;
@@ -844,6 +864,7 @@ async function pickScreen() {
   const [track] = stream.getVideoTracks();
   tell(() => {
     if (!link || stage() !== "asked") return track.stop();
+    screen?.stop();
     screen = track;
     screen.contentHint = settings.smooth ? "motion" : "detail";
     // The browser has a "Stop" of its own.
@@ -919,7 +940,11 @@ async function copy() {
 }
 
 const ACTIONS = {
-  known: () => tell(() => (link ? go("asked") : null)),
+  // The browser asks at once. Whoever says no there finds the button and the explanation on the page.
+  known: () => {
+    pickScreen();
+    tell(() => (link && stage() === "question" ? go("asked") : null));
+  },
   stranger: () => tell(stranger),
   pause: pauseOrGoOn,
   invite: () => tell(() => keys.invite()),
