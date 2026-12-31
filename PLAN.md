@@ -370,9 +370,10 @@ Steps 2 and 3 are useful without the connector, so they can go online first.
 **What comes next, in this order (decided by the author on 31 December 2026)**
 
 1. Step 7, the connector for Mac and Linux, and the page opens an installed connector by itself.
-2. Step 5, the attack, on all three systems at once.
-3. The Microsoft Store.
-4. Step 8, the launch.
+2. README.md on GitHub, right after step 7.
+3. Step 5, the attack, on all three systems at once.
+4. The Microsoft Store.
+5. Step 8, the launch.
 
 **Tests still to do**
 
