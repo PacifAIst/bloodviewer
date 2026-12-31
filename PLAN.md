@@ -103,7 +103,7 @@ Remote help is the tool of phone scammers. [Unhand](https://unhand.space) exists
 | Rule | How |
 |---|---|
 | **Ask first** | Before sharing: "Who wants to see your screen?" *Someone I know, or chose myself* goes on. *Someone who contacted me* leads to a calm page: hang up, call someone you trust. It has no button to go on, and that link stays closed in this browser |
-| **See is not control** | Every session starts with seeing only. Control is a second yes, and ends with the session |
+| **See is not control** | Every session starts with seeing only. Control is a second yes, and ends with the session. After two times no, the helper can't ask again |
 | **The code is typed, not compared** | The person types the six digits. That proves nobody sits in between |
 | **Never hidden** | A small window on top of everything says what the helper can do, with "Stop" and "Pause". Whoever closes it is no longer seen: the picture pauses until the window is back. There is no silent mode, and no setting for one. Safari can't open such a window, so there the buttons are only on the page |
 | **Your hand wins** | If the pointer is somewhere that the connector hasn't asked for, the person has moved the mouse, and the helper waits 2 seconds. This needs no spying on the mouse |

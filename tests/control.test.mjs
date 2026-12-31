@@ -427,6 +427,20 @@ test("a no is a no, in the page and in the window of the program", async () => {
   assert.equal(await title(other), "Your helper sees your screen");
 });
 
+test("after two times no, nobody is asked again", async () => {
+  const { helper, other } = await session();
+  for (let times = 0; times < 2; times++) {
+    await helper.click("#may-i");
+    await other.click("[data-when=asked] [data-do=refuse]");
+    await helper.waitForFunction(() => !document.querySelector("#may-i").disabled);
+  }
+  await helper.click("#may-i");
+  await helper.waitForFunction(() => !document.querySelector("#may-i").disabled);
+  assert.equal(await other.isVisible("[data-when=asked]"), false);
+  // But they can still change their mind.
+  assert.equal(await other.isVisible("[data-when=off]"), true);
+});
+
 test("the program ends by itself, and everybody is told", async () => {
   const { helper, other } = await clicking();
   await app.stop();

@@ -79,6 +79,8 @@ let clicks = "off";
 let connector = null;
 /** Helper: what turns the own mouse and keyboard into wishes. */
 let control = null;
+/** Person: how often they have said no. After the second time, the helper can't ask any more. */
+let refusals = 0;
 let resting = false;
 let tip = null;
 /** The small window that stays on top of everything, while there is one. */
@@ -197,6 +199,7 @@ function leave() {
   clicksOff();
   hasKey = trusted = paused = resting = false;
   tip = null;
+  refusals = 0;
   document.body.removeAttribute("data-paused");
   closeSmall();
   code = "";
@@ -549,7 +552,7 @@ function drawPaused() {
 /** Person: what the helper's page says. */
 function heardFromHelper(what) {
   if (what === MAY_I && clicks === "off") {
-    if (!onWindows()) return tellThem(NO, 0);
+    if (!onWindows() || refusals > 1) return tellThem(NO, 0);
     clicks = "asked";
     drawPaused();
   }
@@ -594,6 +597,7 @@ function fromConnector(what) {
 /** Person: no, or not any more. */
 function refuseClicks(why = 0) {
   const was = clicks;
+  if (was === "asked") refusals += 1;
   clicksOff();
   if (trusted) {
     if (was === "on") tellThem(LOOK);
