@@ -13,7 +13,7 @@ import { program } from "./program.mjs";
 const site = new URL(process.env.SITE ?? "https://bloodviewer.pages.dev");
 
 test("the newest page is online", async () => {
-  const names = ["index.html", "app.js", "languages.js", "bv_cipher_bg.wasm"];
+  const names = ["index.html", "app.js", "connector.js", "languages.js", "style.css", "bv_cipher_bg.wasm"];
   const ours = names.map((name) => readFileSync(new URL(`../dist/${name}`, import.meta.url)));
   const same = async () => {
     for (const [at, name] of names.entries()) {

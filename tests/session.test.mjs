@@ -194,6 +194,22 @@ test("loading the page again doesn't lose the link", async () => {
   await Promise.all([until(helper, "code"), until(other, "type")]);
 });
 
+test("files of two versions are no dead end", async () => {
+  const helper = await home();
+  await helper.click("[data-do=invite]");
+  await until(helper, "link");
+  const other = await open("about:blank");
+  let times = 0;
+  await other.context().route("**/app.js", (route) => {
+    times += 1;
+    if (times > 2) return route.continue();
+    return route.fulfill({ contentType: "text/javascript", body: 'import { gone } from "./connector.js"; gone();' });
+  });
+  await other.goto(await helper.inputValue("#link"));
+  await until(other, "question");
+  assert.ok(times > 2, "it has tried again");
+});
+
 test("whoever leaves before the code can come back", async () => {
   const helper = await home();
   await helper.click("[data-do=invite]");
