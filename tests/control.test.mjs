@@ -419,6 +419,8 @@ test("a no is a no, in the page and in the window of the program", async () => {
   await other.click("[data-when=asked] [data-do=allow]");
   app = await program();
   await app.met;
+  // Nobody can answer before the page has heard that the program is there.
+  await other.waitForFunction(() => /The program is open/.test(document.querySelector("#clicks-status").textContent));
   // After a "No", the program just ends.
   await app.stop();
   app = null;
