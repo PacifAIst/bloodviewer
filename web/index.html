@@ -202,7 +202,13 @@
         <div><h2>Now open BloodViewer on this computer</h2>
         <p id="first-time">If your browser asks about other programs, press “Allow”. It asks only the first time.</p>
         <p class="status busy" id="clicks-status" role="status"></p>
-        <p class="less">It isn’t in the Microsoft Store yet, so only testers have it.</p>
+        <p class="less" id="get-windows">It isn’t in the Microsoft Store yet, so only testers have it.</p>
+        <details class="less" id="get-others" hidden>
+          <summary>You don’t have it yet?</summary>
+          <p>Open a terminal, paste this line, and press Enter. It needs no password.</p>
+          <p class="command"><code id="command" translate="no">curl -fsSL https://bloodviewer.com/connect.sh | sh</code><button data-do="copy-command"><svg aria-hidden="true"><use href="#sheets"/></svg><span id="command-word">Copy</span></button></p>
+          <p class="hint"><svg aria-hidden="true"><use href="#warn"/></svg><span>Never paste a line because a caller tells you to.</span></p>
+        </details>
         <button data-do="refuse"><span>Cancel</span></button></div>
       </div>
       <button data-do="refuse" data-when="on" hidden><svg aria-hidden="true"><use href="#pointer"/></svg><span>Only let them look</span></button>

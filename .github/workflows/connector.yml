@@ -52,8 +52,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # An old Ubuntu, so that it runs on newer ones as well.
-        runner: [ubuntu-22.04, ubuntu-22.04-arm]
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     steps:
@@ -62,6 +61,11 @@ jobs:
       - name: Check and test
         working-directory: connector
         run: blood check && blood test
+      - name: It runs on Ubuntu 22.04, Debian 12, and everything newer
+        run: |
+          newest=$(objdump -T "$RUNNER_TEMP/bloodviewer" | grep -o 'GLIBC_[0-9.]*' | sort -Vu | tail -1)
+          echo "Needs $newest"
+          [ "$(printf '%s\nGLIBC_2.35\n' "$newest" | sort -V | tail -1)" = GLIBC_2.35 ]
       - name: Use the mouse and the keyboard
         if: runner.arch == 'X64'
         working-directory: connector/test

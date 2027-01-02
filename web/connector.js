@@ -4,7 +4,7 @@
 // Person: the way to the small program on the same PC that moves the mouse. What both say to each other is in
 // connector/src/wire.blood. The program checks everything again: it is the one that has to be careful.
 
-const ADDRESS = "ws://127.0.0.1:47816/1";
+const ADDRESS = "ws://127.0.0.1:47816/2";
 const AGAIN_MS = 1_500;
 
 const HERE = 0;
@@ -12,7 +12,9 @@ const MOVE = 1;
 const LET_GO = 6;
 
 /** What the program says, in the order of its numbers. */
-const NEWS = [null, "allowed", "resting", "free", "blocked"];
+const NEWS = [null, "allowed", "resting", "free", "blocked", "asking", "never"];
+/** The systems, in the order of the program. The last one doesn't show us the hand of the person. */
+export const [WINDOWS, MAC, LINUX, LINUX_BLIND] = [0, 1, 2, 3];
 
 /** How long each wish of the helper is. A movement gets the number of the screen here. */
 const SIZES = { 1: 5, 2: 3, 3: 5, 4: 3, 5: 5, 6: 1 };
@@ -24,8 +26,9 @@ export class Connector {
   #allowed = false;
   #screens = [];
   #screen = 0;
+  system = WINDOWS;
 
-  /** `tell` gets "found", "allowed", "resting", "free", "blocked" and "gone". */
+  /** `tell` gets "found", "asking", "never", "allowed", "resting", "free", "blocked" and "gone". */
   constructor(tell) {
     this.#tell = tell;
     this.#look();
@@ -61,8 +64,9 @@ export class Connector {
     this.#allowed = true;
     this.#screens = [];
     const view = new DataView(message.buffer);
-    for (let at = 1; at + 5 <= message.length; at += 5) {
-      this.#screens.push({ id: message[at], width: view.getUint16(at + 1, true), height: view.getUint16(at + 3, true) });
+    this.system = message[1];
+    for (let at = 2; at + 8 <= message.length; at += 8) {
+      this.#screens.push({ number: view.getUint32(at, true), width: view.getUint16(at + 4, true), height: view.getUint16(at + 6, true) });
     }
     this.#tell("allowed");
   }
@@ -83,20 +87,19 @@ export class Connector {
   choose(track) {
     const { displaySurface, width, height } = track.getSettings();
     if (displaySurface && displaySurface !== "monitor") return false;
-    // Chrome and Edge call a screen "screen:0:0". The first number is the one that Windows gives it.
+    // Chrome and Edge call a screen "screen:0:0". The first number is the one that the system gives it.
     const number = Number(/^screen:(\d+):/.exec(track.label)?.[1] ?? -1);
     const alike = this.#screens.filter((one) => Math.abs(one.width / one.height - width / height) < 0.02);
-    const found = this.#screens.find(({ id }) => id === number) ?? alike[0] ?? (displaySurface ? this.#screens[0] : null);
+    const found = this.#screens.find((one) => one.number === number) ?? alike[0] ?? (displaySurface ? this.#screens[0] : null);
     if (!found) return false;
-    this.#screen = found.id;
+    this.#screen = this.#screens.indexOf(found);
     return true;
   }
 
   /** The helper sees another screen than we thought. */
   next() {
-    const at = this.#screens.findIndex(({ id }) => id === this.#screen);
     this.letGo();
-    this.#screen = this.#screens[(at + 1) % this.#screens.length].id;
+    this.#screen = (this.#screen + 1) % this.#screens.length;
   }
 
   #send(...bytes) {
@@ -138,5 +141,24 @@ export async function permission() {
   return "granted";
 }
 
-/** The program exists for Windows only. Browsers tell the system in one of two ways. */
-export const onWindows = () => /windows/i.test(navigator.userAgentData?.platform ?? navigator.userAgent);
+/**
+ * The system of this computer if there is a program for it, or `null`. Safari is left out: it doesn't let any page reach
+ * a program on the same Mac. That also leaves out iPads, which call themselves Macs.
+ */
+export function ownSystem() {
+  const name = navigator.userAgentData?.platform ?? navigator.userAgent;
+  if (/windows/i.test(name)) return WINDOWS;
+  if (/mac/i.test(name)) return navigator.userAgentData || /firefox/i.test(navigator.userAgent) ? MAC : null;
+  return /linux/i.test(name) && !/android/i.test(navigator.userAgent) ? LINUX : null;
+}
+
+/** Opens the program if it came from the Microsoft Store. It asks the person in its own window then. */
+export function openInstalled() {
+  if (ownSystem() !== WINDOWS) return;
+  // Going there with the whole page would close the small window that is on top of everything.
+  const frame = document.createElement("iframe");
+  frame.hidden = true;
+  frame.src = "bloodviewer:open";
+  document.body.append(frame);
+  setTimeout(() => frame.remove(), 60_000);
+}

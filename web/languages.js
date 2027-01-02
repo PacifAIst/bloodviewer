@@ -291,6 +291,28 @@ const WORDS = {
     "Mueve tu ratón cuando quieras: el tuyo siempre manda.",
     "你随时可以移动鼠标，你的操作始终优先。",
   ],
+  "You don’t have it yet?": ["¿Todavía no lo tienes?", "还没有这个程序？"],
+  "Open a terminal, paste this line, and press Enter. It needs no password.": [
+    "Abre un terminal, pega esta línea y pulsa Intro. No pide ninguna contraseña.",
+    "打开终端，粘贴这一行，然后按回车。不需要密码。",
+  ],
+  "Never paste a line because a caller tells you to.": [
+    "Nunca pegues una línea porque te lo diga alguien por teléfono.",
+    "绝不要因为电话里有人要求就粘贴命令。",
+  ],
+  Copy: ["Copiar", "复制"],
+  "Your Mac asks once. Switch on BloodViewer under “Accessibility”, and it goes on by itself.": [
+    "Tu Mac pregunta una sola vez. Activa BloodViewer en «Accesibilidad» y seguirá solo.",
+    "Mac 只询问一次。请在“辅助功能”中打开 BloodViewer，之后会自动继续。",
+  ],
+  "This computer doesn’t let any program click. Your helper can still look.": [
+    "Este ordenador no deja hacer clic a ningún programa. Quien te ayuda puede seguir mirando.",
+    "这台电脑不允许任何程序点击。帮助你的人仍然可以看。",
+  ],
+  "If your computer asks about remote control, allow it. You can take the mouse back at any moment.": [
+    "Si tu ordenador pregunta por el control remoto, permítelo. Puedes recuperar el ratón en cualquier momento.",
+    "如果电脑询问远程控制，请允许。你随时可以收回鼠标。",
+  ],
   "To let them click, share your entire screen. Stop, and ask for a new link.": [
     "Para que pueda hacer clic, comparte la pantalla completa. Detén esto y pide un enlace nuevo.",
     "要让对方点击，需要共享整个屏幕。请停止，并要一个新的链接。",
@@ -319,9 +341,13 @@ const WORDS = {
     "对方只共享了一个窗口。要点击，需要看到整个屏幕。",
   ],
   "They are using the mouse. Wait a moment.": ["Está usando el ratón. Espera un momento.", "对方正在使用鼠标，请稍等。"],
-  "Windows protects this window. Only they can click there.": [
-    "Windows protege esta ventana. Solo puede hacer clic la otra persona.",
-    "Windows 保护了这个窗口，只有对方能点击。",
+  "Their computer protects this window. Only they can click there.": [
+    "Su ordenador protege esta ventana. Solo puede hacer clic la otra persona.",
+    "对方的电脑保护了这个窗口，只有对方能点击。",
+  ],
+  "Their computer doesn’t let anybody click for them.": [
+    "Su ordenador no deja que nadie haga clic por esa persona.",
+    "对方的电脑不允许别人代为点击。",
   ],
 
   // How strong the encryption is
@@ -425,7 +451,7 @@ const NAMES = ["BloodViewer", "Esc", "Tab", "Ctrl", "Alt", "Win", "Del", "←", 
 /** Takes over the English words that are written in a piece of index.html. */
 export function adopt(piece) {
   const walker = document.createTreeWalker(piece, NodeFilter.SHOW_TEXT, (node) =>
-    node.parentElement?.closest("noscript, script, style, #language") || !node.data.trim() ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT,
+    node.parentElement?.closest("noscript, script, style, #language, [translate=no]") || !node.data.trim() ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT,
   );
   const nodes = [];
   while (walker.nextNode()) nodes.push(walker.currentNode);

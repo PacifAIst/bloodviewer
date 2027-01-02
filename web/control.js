@@ -49,10 +49,12 @@ export class Control {
   #eager = touches() && !/^(zh|ja|ko)/.test(navigator.language);
 
   #changed;
+  /** Whether the other computer is a Mac. */
+  #theirMac;
 
   /** `send` gets the bytes of each wish. `changed` is called when a key of the bar goes down or up. */
-  constructor({ view, video, field, send, changed }) {
-    [this.#view, this.#video, this.#field, this.#send, this.#changed] = [view, video, field, send, changed];
+  constructor({ view, video, field, mac, send, changed }) {
+    [this.#view, this.#video, this.#field, this.#theirMac, this.#send, this.#changed] = [view, video, field, mac, send, changed];
     const on = (target, names, work) => {
       for (const name of names.split(" ")) target.addEventListener(name, work, { signal: this.#off.signal, passive: false });
     };
@@ -321,11 +323,14 @@ export class Control {
 
   /** A key of the bar on the page. */
   tap(name) {
-    if (!MODIFIERS.includes(name) || name === "Meta") return this.press(KEYS[name]);
+    if (!this.sticks(name)) return this.press(KEYS[name]);
     if (!this.#sticky.delete(name)) this.#sticky.add(name);
     else if (this.#told.delete(name)) this.#send(4, KEYS[name], 0);
     this.#changed();
   }
+
+  /** Whether this key waits for the next one. Alone, the Windows key opens the start menu. On a Mac it is Ctrl. */
+  sticks = (name) => MODIFIERS.includes(name) && (name !== "Meta" || this.#theirMac);
 
   isSticky = (name) => this.#sticky.has(name);
 

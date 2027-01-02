@@ -27,6 +27,12 @@ after(async () => {
 /** What the computer of the person tells about itself. These tests run on several systems. */
 const system = (platform) => [
   spy,
+  // Where a program from the Store would open. A Linux that only pretends to be Windows would ask about it in a window
+  // that nobody can close. On a real Windows, together.test.mjs tries it.
+  () => {
+    window.opened = [];
+    Object.defineProperty(HTMLIFrameElement.prototype, "src", { set: (address) => window.opened.push(address) });
+  },
   `Object.defineProperty(Navigator.prototype, "userAgentData", { get: () => ({ platform: "${platform}" }), configurable: true })`,
 ];
 const windows = system("Windows");
@@ -46,11 +52,11 @@ async function session(more) {
 }
 
 /** And may click there, too. */
-async function clicking({ screens, ...more } = {}) {
+async function clicking({ screens, its, ...more } = {}) {
   const both = await session(more);
   await both.helper.click("#may-i");
   await both.other.click("[data-when=asked] [data-do=allow]");
-  app = await program({ screens });
+  app = await program({ screens, system: its });
   await app.met;
   await both.other.waitForFunction(() => /Press “Yes”/.test(document.querySelector("#clicks-status").textContent));
   app.yes();
@@ -98,7 +104,9 @@ test("the helper asks, the person says yes and opens the program, and then the h
   assert.match(await status(helper), /They have to say yes/);
   assert.equal(await other.evaluate(() => window.seen.sockets.filter(({ url }) => url.includes("47816")).length), 0, "nobody looks for the program yet");
   await other.click("[data-when=asked] [data-do=allow]");
-  // The program is started only now.
+  await other.waitForFunction(() => window.opened.length > 0);
+  assert.deepEqual(await other.evaluate(() => window.opened), ["bloodviewer:open"], "a program from the Store opens by itself");
+  // Here, somebody has to do it.
   await other.waitForTimeout(500);
   app = await program();
   await app.met;
@@ -354,7 +362,7 @@ test("the hand of the person comes first, and protected windows are explained", 
   app.say(3);
   await helper.waitForFunction(() => document.querySelector("#watch-status").textContent === "");
   app.say(4);
-  await helper.waitForFunction(() => /Windows protects/.test(document.querySelector("#watch-status").textContent));
+  await helper.waitForFunction(() => /Their computer protects/.test(document.querySelector("#watch-status").textContent));
   assert.equal(await title(other), "Your helper can click and type");
 });
 
@@ -512,10 +520,65 @@ test("the page explains what to do if the browser says no, and goes on after a y
   }
 });
 
-test("where there is no program yet, nobody is asked", async () => {
+test("a Mac has other names for its keys, and its Ctrl waits for the next key", async () => {
+  const { helper } = await clicking({ its: 1 });
+  const names = () => helper.$$eval("#keys [data-key]", (all) => all.slice(2, 5).map((key) => key.textContent));
+  assert.deepEqual(await names(), ["Cmd", "Option", "Ctrl"]);
+  await helper.click("[data-key=Meta]");
+  assert.equal(await helper.getAttribute("[data-key=Meta]", "aria-pressed"), "true");
+  await helper.focus("#field");
+  await helper.keyboard.insertText("c");
+  await heard(["key", 0x5b, 1], ...press(0x43), ["key", 0x5b, 0]);
+  await helper.selectOption("#language", "es").catch(() => {});
+  assert.deepEqual(await names(), ["Cmd", "Option", "Ctrl"]);
+});
+
+test("the page says what the computer itself asks", async () => {
+  const { helper, other } = await session();
+  await other.click("[data-when=off]");
+  app = await program({ system: 1 });
+  await app.met;
+  app.say(5);
+  await other.waitForFunction(() => /Your Mac asks once/.test(document.querySelector("#clicks-status").textContent));
+  await other.waitForTimeout(1_500);
+  assert.match(await other.textContent("#clicks-status"), /Your Mac asks once/, "and goes on saying it");
+  app.yes();
+  await helper.waitForSelector("#watch[data-clicks]");
+});
+
+test("a computer that never lets anybody click", async () => {
+  const { helper, other } = await session();
+  await helper.click("#may-i");
+  await other.click("[data-when=asked] [data-do=allow]");
+  app = await program({ system: 2 });
+  await app.met;
+  app.say(6);
+  await helper.waitForFunction(() => /doesn’t let anybody click/.test(document.querySelector("#watch-status").textContent));
+  assert.match(await other.textContent("#note"), /doesn’t let any program click/);
+  await eventually(() => app.gone, "the program is left alone");
+});
+
+test("where the hand of the person can't be seen, nobody promises it", async () => {
+  const { other } = await clicking({ its: 3 });
+  assert.match(await other.textContent("#sharing-words"), /You can take the mouse back/);
+});
+
+test("on a Mac and on Linux there is a line to get the program, with a warning", async () => {
   const helper = await open();
   await until(helper, "home");
   const { person: other } = await share(helper, (link) => open(link, { before: system("Linux") }));
+  await other.click("[data-when=off]");
+  assert.equal(await other.isVisible("#command"), false, "not at first sight");
+  await other.click("#get-others summary");
+  assert.match(await other.textContent("#command"), /^curl -fsSL https:\/\/bloodviewer\.com\/connect\.sh \| sh$/);
+  assert.match(await other.textContent("#get-others"), /Never paste a line because a caller tells you to/);
+  assert.equal(await other.isVisible("#get-windows"), false);
+});
+
+test("where there is no program yet, nobody is asked", async () => {
+  const helper = await open();
+  await until(helper, "home");
+  const { person: other } = await share(helper, (link) => open(link, { before: system("Android") }));
   assert.equal(await helper.isVisible("#may-i"), false);
   assert.equal(await other.isVisible("#clicks"), false);
 });
