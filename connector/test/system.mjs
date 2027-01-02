@@ -10,11 +10,11 @@ import puppeteer from "puppeteer-core";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const run = (what, ...words) => execFileSync(what, words, { encoding: "utf8" }).trim();
 
-/** A page in a real browser window that is on top of everything. For systems whose own windows are harder to write. */
+/** A page in a real browser window that is on top of everything. On a Mac, a kiosk would swallow the right button. For systems whose own windows are harder to write. */
 async function watchInBrowser(executablePath) {
   const browser = await puppeteer.launch({
     executablePath, headless: false, defaultViewport: null, ignoreDefaultArgs: ["--enable-automation"],
-    args: ["--kiosk", "--no-first-run", "--no-default-browser-check", "--window-position=0,0", ...(process.getuid?.() === 0 ? ["--no-sandbox"] : [])],
+    args: [...(process.platform === "darwin" ? ["--window-size=1024,760"] : ["--kiosk"]), "--no-first-run", "--no-default-browser-check", "--window-position=0,0", ...(process.getuid?.() === 0 ? ["--no-sandbox"] : [])],
   });
   const [page] = await browser.pages();
   await page.goto(new URL("watcher.html", import.meta.url).href);

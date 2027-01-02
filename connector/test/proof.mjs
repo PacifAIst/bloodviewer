@@ -145,10 +145,13 @@ try {
   must(await until(async () => /€\r?\ntwo$/.test((await watched()).text)), `Enter makes a new line: ${JSON.stringify((await watched()).text)}`);
   // Shift and three times left, Ctrl+C, to the end, Ctrl+V. On a Mac, Ctrl arrives as Cmd.
   const press2 = (...codes) => codes.flatMap((code) => [[4, code, 1], [4, code, 0]]);
-  await send(tab, (all) => send(...all), [[4, 0x10, 1], ...press2(0x25, 0x25, 0x25), [4, 0x10, 0], [4, 0x11, 1], ...press2(0x43), [4, 0x11, 0]]);
-  await sleep(300);
-  await send(tab, (all) => send(...all), [...press2(system.name === "Windows" ? 0x23 : 0x27), [4, 0x11, 1], ...press2(0x56), [4, 0x11, 0]]);
-  must(await until(async () => (await watched()).text.split("two").length === 3), `Copy and paste work with shortcuts: ${JSON.stringify((await watched()).text)}`);
+  // Twice, because the arrows of the first time must not spoil the second one.
+  for (const times of [3, 4]) {
+    await send(tab, (all) => send(...all), [[4, 0x10, 1], ...press2(0x25, 0x25, 0x25), [4, 0x10, 0], [4, 0x11, 1], ...press2(0x43), [4, 0x11, 0]]);
+    await sleep(300);
+    await send(tab, (all) => send(...all), [...press2(system.name === "Windows" ? 0x23 : 0x27), [4, 0x11, 1], ...press2(0x56), [4, 0x11, 0]]);
+    must(await until(async () => (await watched()).text.split("two").length === times), `Copy and paste work with shortcuts: ${JSON.stringify((await watched()).text)}`);
+  }
   await send(tab, () => send([3, 0, 0, 0x88, 0xff], [2, 1, 1], [2, 1, 0], [2, 2, 1], [2, 2, 0]));
   must(await until(async () => { const { log } = await watched(); return ["wheel -120", "down Right 333,222", "down Middle 333,222"].every((want) => log.some((line) => line.split(" ").slice(0, 2).join(" ") === want.split(" ").slice(0, 2).join(" "))); }), `Wheel, right and middle button arrive: ${(await watched()).log.slice(-14).join("; ")}`);
 

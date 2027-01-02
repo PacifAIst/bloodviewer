@@ -19,4 +19,8 @@ test "shortcuts follow the letters, not the places" {
     assert key_of(0x41, []) == .Some(0)
     assert flag_of(0x11) == 0x10_0000
     assert flag_of(0x41) == 0
+    // Fn with the arrows, and never with a letter.
+    assert mark_of(0x25) == 0xa0_0000
+    assert mark_of(0x70) == 0x80_0000
+    assert mark_of(0x43) == 0
 }

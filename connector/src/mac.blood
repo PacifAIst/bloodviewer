@@ -25,7 +25,6 @@ shareable extern service CoreGraphics {
     fn set_text(event: u64, count: u64, @ptr text: [u16]) = "CGEventKeyboardSetUnicodeString";
     fn location(event: u64) -> Spot = "CGEventGetLocation";
     fn set_number(event: u64, field: u32, value: i64) = "CGEventSetIntegerValueField";
-    fn flags(event: u64) -> u64 = "CGEventGetFlags";
     fn set_flags(event: u64, flags: u64) = "CGEventSetFlags";
     fn post(tap: u32, event: u64) = "CGEventPost";
 }
@@ -176,8 +175,8 @@ pub layer MacDesk: Desk needs { CoreGraphics, CoreFoundation, Carbon, std.sys.Cl
         })
         let e = CoreGraphics.keyboard(0, real, down)
         if e == 0 { return }
-        // Arrows and F keys bring two marks of their own. Everything else is what the helper holds.
-        CoreGraphics.set_flags(e, (CoreGraphics.flags(e) & 0x00a0_0000) | flags)
+        // Only these. The system would add the marks of the key before, and Cmd+C after an arrow would copy nothing.
+        CoreGraphics.set_flags(e, mark_of(code) | flags)
         put(e)
     }
 
@@ -224,6 +223,13 @@ priv fn put(event: u64) needs { CoreGraphics, CoreFoundation } {
 }
 
 priv fn near(a: Point, b: Point) -> bool { (a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y) <= 25 }
+
+/// Keys that a small keyboard makes with Fn say so, and arrows belong to the number pad as well.
+pub fn mark_of(code: u8) -> u64 {
+    if code >= 0x25 && code <= 0x28 { return 0xa0_0000 }
+    if (code >= 0x21 && code <= 0x24) || code == 0x2d || code == 0x2e || (code >= 0x70 && code <= 0x87) { return 0x80_0000 }
+    0
+}
 
 /// Shift, Ctrl, Alt and the Windows key. What Ctrl is elsewhere, is Cmd on a Mac, and the Windows key is its Ctrl.
 pub fn flag_of(code: u8) -> u64 {
