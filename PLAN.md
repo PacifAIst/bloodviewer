@@ -373,6 +373,7 @@ Steps 2 and 3 are useful without the connector, so they can go online first.
 - One proof for three systems: a real browser, the real program, and a window that writes down every click and letter. It types "¡Olé, señor! 漢字 🐱 €" on Windows, on a Mac, and on Linux with an American, a Spanish and a Russian keyboard.
 - One line installs the connector on a Mac and on Linux, and one removes it. The test also changes the file on the way, and nothing is installed.
 - GitHub's Linux and another one build the same bytes, and so do two Macs at GitHub.
+- The Mac test found a real mistake: after an arrow key, shortcuts did nothing. An arrow left its "Fn" mark in the system, and the next Cmd+C carried it. The test now copies and pastes twice.
 - A shortcut means the same on both sides: Ctrl+C of the helper arrives as Cmd+C on a Mac.
 
 **What step 7 has left**

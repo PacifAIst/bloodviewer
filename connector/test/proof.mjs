@@ -178,7 +178,8 @@ try {
   await sleep(10000);
   const [priv, set, after] = cost();
   say(`Memory: ${(priv / 1048576).toFixed(1)} MB of its own, ${(set / 1048576).toFixed(1)} MB with the shared parts of the system. Processor: ${after} ms so far, ${after - before} ms in 10 quiet seconds`);
-  must(set <= 15 * 1048576, "It needs less than 15 MB");
+  // A Mac counts whatever it happens to keep of its own libraries, 9 to 16 MB, so there only ours are measured.
+  must((system.name === "Mac" ? priv : set) <= 15 * 1048576, "It needs less than 15 MB");
   must(after - before <= 100, "It costs nearly nothing while nobody moves the mouse");
   await send(tab, () => send([4, 0x10, 1]));
   must(await until(async () => (await watched()).log.at(-1) === "key ShiftKey"), "Shift is held");
