@@ -250,8 +250,8 @@ everything but `00` and `06`.
 ### How it gets there
 
 On Windows, from the Microsoft Store (later). On a Mac and on Linux, one line in a terminal runs `connect.sh`. It contains the
-SHA-256 of each program and installs nothing else. Blood builds the same source into the same bytes, so anybody can
-build the programs again and compare them with the ones that are online.
+SHA-256 of each program and installs nothing else. On Linux, the same source gives the same bytes, so
+anybody can build the program again and compare it with the one that is online.
 
 ## 9. What this does not protect
 

@@ -12,8 +12,8 @@
 set -eu
 
 site=https://bloodviewer.com
-# What these files must be, filled in when they are built. Blood builds the same source into the same bytes, so anybody
-# can build them again and compare: github.com/PacifAIst/bloodviewer
+# What these files must be, filled in when they are built. On Linux, anybody can build the same bytes again and compare:
+# github.com/PacifAIst/bloodviewer
 linux_x64={LINUX_X64}
 linux_arm64={LINUX_ARM64}
 mac={MAC}

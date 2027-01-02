@@ -190,7 +190,7 @@ Macs need an Apple chip. Intel Macs are refused with a clear word, because nobod
   - No drivers and no services, which we don't have anyway.
   - An individual account can't publish something that has to ask for payment data. So plans are sold on the website, never in the connector.
   - The rules don't mention programs that click for somebody else. We explain it in the notes for the testers, with a film, and send in a first version early (step 4) to hear a no while it's still cheap.
-- Blood builds the same source into the same bytes. So anyone can build the connector again and compare it with the one online.
+- On Linux, the same source gives the same bytes on two different computers. So anyone can build the connector again and compare it with the one online. Windows still writes something of its own into the file.
 - On Windows, the page opens an installed connector by itself, through a `bloodviewer:` link. A Mac and Linux get no such link: there the connector can't know whether a person or a page has opened it.
 - An unsigned file outside of the Store can still be stopped by Smart App Control.
 
@@ -372,7 +372,7 @@ Steps 2 and 3 are useful without the connector, so they can go online first.
 
 - One proof for three systems: a real browser, the real program, and a window that writes down every click and letter. It types "¡Olé, señor! 漢字 🐱 €" on Windows, on a Mac, and on Linux with an American, a Spanish and a Russian keyboard.
 - One line installs the connector on a Mac and on Linux, and one removes it. The test also changes the file on the way, and nothing is installed.
-- The same source gives the same bytes, in any folder.
+- GitHub's Linux and another one build the same bytes, and so do two Macs at GitHub.
 - A shortcut means the same on both sides: Ctrl+C of the helper arrives as Cmd+C on a Mac.
 
 **What step 7 has left**

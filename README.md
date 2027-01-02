@@ -91,7 +91,7 @@ It comes from the same author as [Unhand](https://unhand.space), which stops thi
 - **New keys every 2 minutes.**
 - **Nobody in between:** the six digits come from the keys. If somebody sits in the middle, they don't match, and not one picture leaves.
 - **The program trusts one address only,** `https://bloodviewer.com`, and can't open files, start programs or read what you copy. There is no message for that.
-- **The same source gives the same bytes.** Build the program yourself, and compare.
+- **The same source gives the same bytes** on Linux. Build the program yourself, and [compare](#build-it-yourself).
 
 Every byte is described in [docs/PROTOCOL.md](docs/PROTOCOL.md), also [what this does *not* protect](docs/PROTOCOL.md#9-what-this-does-not-protect). The encryption comes from [tailzap](https://github.com/PacifAIst/tailzap).
 
@@ -121,7 +121,12 @@ BLOOD_CPU=x86-64 blood build bloodviewer.main -o bloodviewer
 
 On Linux it needs the headers of X: `libx11-dev libxtst-dev libxrandr-dev`. On a PC with Windows, add `.exe` to the name.
 
-To compare on Linux: `sha256sum bloodviewer` has to be the number in [connect.sh](https://bloodviewer.com/connect.sh).
+To compare it on a PC with Ubuntu 24.04, run these two. The number has to be the one in [connect.sh](https://bloodviewer.com/connect.sh):
+
+```sh
+strip --remove-section=.comment bloodviewer    # the name of your C compiler
+sha256sum bloodviewer
+```
 
 </details>
 

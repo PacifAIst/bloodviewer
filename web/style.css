@@ -154,9 +154,10 @@ button.big { min-height: 60px; font-size: 20px; }
 #clicks .ways li { align-items: flex-start; font-weight: 400; }
 .less { font-size: 16px; color: var(--soft); }
 details summary { min-height: 48px; display: flex; align-items: center; cursor: pointer; text-decoration: underline; text-underline-offset: 4px; }
-details[open] { display: flex; flex-direction: column; gap: 10px; width: 100%; }
+details[open] { width: 100%; }
+details > :not(summary) { margin-bottom: 12px; }
 .command { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.command code { flex: 1 1 260px; min-width: 0; padding: 12px 14px; border: 1px solid var(--hair); border-radius: 12px; font-size: 15px; overflow-wrap: anywhere; user-select: all; }
+.command code { flex: 1 1 100%; min-width: 0; padding: 12px 14px; border: 1px solid var(--hair); border-radius: 12px; font-size: 15px; overflow-wrap: anywhere; user-select: all; }
 body[data-clicks="on"] .art .late { animation-direction: reverse; }
 /* One question at a time. */
 body:is([data-clicks="asked"], [data-clicks="looking"], [data-clicks="found"]) .panel > section > :is(.hint, .talk) { display: none; }
