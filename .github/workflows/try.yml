@@ -1,0 +1,25 @@
+name: try
+on: { push: { branches: [try-win] } }
+jobs:
+  win:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    defaults: { run: { shell: pwsh } }
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/program
+      - name: What is in the file
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+          $tool = (Get-ChildItem "$vs\VC\Tools\MSVC\*\bin\Hostx64\x64\dumpbin.exe" | Select-Object -Last 1).FullName
+          & $tool /nologo /headers "$env:RUNNER_TEMP\bloodviewer.exe" | Select-String "DLL characteristics|High Entropy|Dynamic base|NX compat|Control Flow|subsystem|Terminal" | % { "TRY " + $_ }
+          & $tool /nologo /imports "$env:RUNNER_TEMP\bloodviewer.exe" | % { "TRY " + $_ }
+          & $tool /nologo /loadconfig "$env:RUNNER_TEMP\bloodviewer.exe" | Select-Object -First 60 | % { "TRY " + $_ }
+          $kit = (Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\10.*\x64\mt.exe" | Select-Object -Last 1).FullName
+          & $kit -nologo "-inputresource:$env:RUNNER_TEMP\bloodviewer.exe;#1" "-out:$env:RUNNER_TEMP\m.xml"; if (Test-Path "$env:RUNNER_TEMP\m.xml") { Get-Content "$env:RUNNER_TEMP\m.xml" | % { "TRY " + $_ } }
+          Get-ItemProperty "HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\KnownDLLs" | Out-String | % { "TRY " + $_ }
+      - name: Scaled screens
+        run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force; Start-Sleep 3
+          node try/dpi.mjs "$env:RUNNER_TEMP\bloodviewer.exe"
