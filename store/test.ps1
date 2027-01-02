@@ -34,7 +34,7 @@ function Meet($open) {
     if ($running.Path -notlike "*\WindowsApps\*") { throw "that was another copy: $($running.Path)" }
     $page = [Net.WebSockets.ClientWebSocket]::new()
     $page.Options.SetRequestHeader("Origin", "https://bloodviewer.com")
-    $page.ConnectAsync("ws://127.0.0.1:47816/1", [Threading.CancellationToken]::None).Wait()
+    $page.ConnectAsync("ws://127.0.0.1:47816/2", [Threading.CancellationToken]::None).Wait()
     $answer = [byte[]]::new(200)
     $said = $page.ReceiveAsync([ArraySegment[byte]]::new($answer), [Threading.CancellationToken]::None).Wait(2000)
     $asks = [W.U]::FindWindowW("#32770", "BloodViewer") -ne [IntPtr]::Zero

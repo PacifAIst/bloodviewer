@@ -11,3 +11,7 @@
   Cross-Origin-Resource-Policy: same-origin
   Strict-Transport-Security: max-age=31536000
   Cache-Control: no-cache
+
+# The line for Mac and Linux, to be read in the browser as well.
+/connect.sh
+  Content-Type: text/plain; charset=utf-8

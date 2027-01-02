@@ -84,11 +84,101 @@ jobs:
         env:
           PROGRAM: ${{ runner.temp }}\bloodviewer.exe
 
+  # The programs for Mac and Linux are built once for each version of their source: a page that only changes its words
+  # doesn't have to wait for a Mac.
+  known:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      hit: ${{ steps.kept.outputs.cache-hit }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: kept
+        uses: actions/cache/restore@v4
+        with: { path: programs, key: "programs-${{ hashFiles('connector/**', 'web/connect.sh', 'web/icon.svg', '.github/actions/program/**') }}" }
+      - if: steps.kept.outputs.cache-hit == 'true'
+        uses: actions/upload-artifact@v4
+        with: { name: programs, path: programs }
+
+  program:
+    needs: known
+    if: needs.known.outputs.hit != 'true'
+    strategy:
+      matrix:
+        include:
+          - { runner: ubuntu-24.04, name: bloodviewer-linux-x64 }
+          - { runner: ubuntu-24.04-arm, name: bloodviewer-linux-arm64 }
+          - { runner: macos-15, name: bloodviewer-mac.zip }
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/program
+      - working-directory: ${{ runner.temp }}
+        run: |
+          mkdir programs
+          if [ "$RUNNER_OS" = macOS ]; then
+            sh "$GITHUB_WORKSPACE/connector/mac/bundle.sh" bloodviewer .
+            ditto -c -k --keepParent BloodViewer.app "programs/${{ matrix.name }}"
+          else
+            mv bloodviewer "programs/${{ matrix.name }}"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: program-${{ matrix.name }}
+          path: ${{ runner.temp }}/programs
+
+  # The page as it goes online: with the programs, and with what they must be in connect.sh.
+  release:
+    needs: [build, known, program]
+    if: ${{ !cancelled() && !failure() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with: { name: page, path: dist }
+      - uses: actions/download-artifact@v5
+        with: { pattern: "program*", path: programs, merge-multiple: true }
+      - run: sh connector/publish.sh programs dist
+      - if: needs.known.outputs.hit != 'true'
+        uses: actions/cache/save@v4
+        with: { path: programs, key: "programs-${{ hashFiles('connector/**', 'web/connect.sh', 'web/icon.svg', '.github/actions/program/**') }}" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release
+          path: dist
+          include-hidden-files: true
+
+  # What happens when somebody pastes the line of the page.
+  line:
+    needs: [known, release]
+    if: ${{ !cancelled() && !failure() && needs.known.outputs.hit != 'true' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm, macos-15]
+    name: line (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with: { name: release, path: dist }
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q xvfb libxtst6 libxrandr2 desktop-file-utils
+          Xvfb :7 & sleep 1
+          DISPLAY=:7 sh connector/test/connect.sh dist
+      - if: runner.os == 'macOS'
+        run: sh connector/test/connect.sh dist
+
   # What has passed goes into the branch "ready", which holds nothing but the finished page. Cloudflare takes it from
   # there, so no password of Cloudflare is needed here.
   ready:
-    needs: [sessions, together]
-    if: github.repository == 'PacifAIst/bloodviewer' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [sessions, together, release, line]
+    if: ${{ !cancelled() && !failure() && github.repository == 'PacifAIst/bloodviewer' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -96,7 +186,7 @@ jobs:
     concurrency: ready
     steps:
       - uses: actions/download-artifact@v5
-        with: { name: page, path: page }
+        with: { name: release, path: page }
       - working-directory: page
         env:
           TOKEN: ${{ github.token }}
@@ -114,11 +204,16 @@ jobs:
   # The real thing: Cloudflare's network, the real room, and a real session.
   online:
     needs: ready
+    if: ${{ !cancelled() && !failure() && needs.ready.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v5
-        with: { name: page, path: dist }
+        with: { name: release, path: dist }
       - run: npm ci && npm run online
         working-directory: tests
+      - run: |
+          sudo apt-get update -q && sudo apt-get install -y -q xvfb libxtst6 libxrandr2 desktop-file-utils
+          Xvfb :7 & sleep 1
+          DISPLAY=:7 SITE=https://bloodviewer.com sh connector/test/connect.sh
