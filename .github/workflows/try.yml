@@ -9,17 +9,34 @@ jobs:
       - run: git config --global core.autocrlf false
       - uses: actions/checkout@v5
       - uses: ./.github/actions/program
+      - name: Link the Visual C++ runtime into the program
+        shell: bash
+        working-directory: connector
+        run: |
+          export BLOOD_CPU=x86-64
+          export CCC_OVERRIDE_OPTIONS='s/^-fms-runtime-lib=dll$/-fms-runtime-lib=static/ s/^-lmsvcrt$/-llibcmt/ s/^-lvcruntime$/-llibvcruntime/ s/NODEFAULTLIB:libcmt/NODEFAULTLIB:libucrt/ +-lucrt'
+          blood build bloodviewer.main -o "$RUNNER_TEMP/static.exe" 2>&1 | cut -c1-600 | sed 's/^/TRY /' || true
+          ls -l "$RUNNER_TEMP"/*.exe | sed 's/^/TRY /'
       - name: What is in the file
         run: |
           $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
           $tool = (Get-ChildItem "$vs\VC\Tools\MSVC\*\bin\Hostx64\x64\dumpbin.exe" | Select-Object -Last 1).FullName
-          & $tool /nologo /headers "$env:RUNNER_TEMP\bloodviewer.exe" | Select-String "DLL characteristics|High Entropy|Dynamic base|NX compat|Control Flow|subsystem|Terminal" | % { "TRY " + $_ }
-          & $tool /nologo /imports "$env:RUNNER_TEMP\bloodviewer.exe" | % { "TRY " + $_ }
-          & $tool /nologo /loadconfig "$env:RUNNER_TEMP\bloodviewer.exe" | Select-Object -First 60 | % { "TRY " + $_ }
-          $kit = (Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\10.*\x64\mt.exe" | Select-Object -Last 1).FullName
-          & $kit -nologo "-inputresource:$env:RUNNER_TEMP\bloodviewer.exe;#1" "-out:$env:RUNNER_TEMP\m.xml"; if (Test-Path "$env:RUNNER_TEMP\m.xml") { Get-Content "$env:RUNNER_TEMP\m.xml" | % { "TRY " + $_ } }
-          Get-ItemProperty "HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\KnownDLLs" | Out-String | % { "TRY " + $_ }
-      - name: Scaled screens
+          if (Test-Path "$env:RUNNER_TEMP\static.exe") { & $tool /nologo /imports "$env:RUNNER_TEMP\static.exe" | Select-String "\.dll" | % { "TRY " + $_ } }
+          (Get-ItemProperty "HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\KnownDLLs").PSObject.Properties | ? { $_.Value -like "*.dll" } | % { "TRY known " + $_.Value }
+      - name: Somebody has put other files next to it
         run: |
-          Set-DisplayResolution -Width 1920 -Height 1080 -Force; Start-Sleep 3
-          node try/dpi.mjs "$env:RUNNER_TEMP\bloodviewer.exe"
+          # A DLL that only says that it was loaded. Every name that Windows might look for.
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+          Set-Content plant.c '#include <windows.h>
+          BOOL WINAPI DllMain(HINSTANCE h, DWORD why, LPVOID x) { if (why == DLL_PROCESS_ATTACH) { wchar_t me[600], log[700]; GetModuleFileNameW(h, me, 600); lstrcpyW(log, me); lstrcatW(log, L".loaded"); CloseHandle(CreateFileW(log, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, 0, 0)); } return TRUE; }'
+          cmd /c "`"$vs\VC\Auxiliary\Build\vcvars64.bat`" >nul && cl /nologo /LD /O1 plant.c user32.lib kernel32.lib" | Out-Null
+          foreach ($exe in "bloodviewer.exe", "static.exe") {
+            if (-not (Test-Path "$env:RUNNER_TEMP\$exe")) { continue }
+            $folder = "$env:RUNNER_TEMP\plant-$exe"; New-Item -ItemType Directory -Force $folder | Out-Null; Copy-Item "$env:RUNNER_TEMP\$exe" $folder
+            $names = Get-ChildItem C:\Windows\System32\*.dll | % Name | ? { $_ -notmatch "^(ntdll|kernel32|kernelbase)\.dll$" }
+            foreach ($n in $names) { Copy-Item plant.dll "$folder\$n" }
+            $p = Start-Process "$folder\$exe" -PassThru; Start-Sleep 6
+            "TRY $exe runs: $(-not $p.HasExited), code $($p.ExitCode), modules from its own folder:"
+            Get-ChildItem "$folder\*.loaded" | % { "TRY   " + $_.Name }
+            if (-not $p.HasExited) { $p.Modules | ? { $_.FileName -like "$folder*" } | % { "TRY   module " + $_.ModuleName }; $p.Kill() }
+          }
