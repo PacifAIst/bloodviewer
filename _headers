@@ -1,0 +1,17 @@
+# Copyright (C) 2026 Manuel Herrador Muñoz
+# SPDX-License-Identifier: AGPL-3.0-only
+
+/*
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self' ws://127.0.0.1:47816; frame-src bloodviewer:; style-src 'self'; font-src 'self'; img-src 'self'; media-src 'self' blob: mediastream:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Permissions-Policy: display-capture=(self), microphone=(self), screen-wake-lock=(self), clipboard-write=(self), web-share=(self), fullscreen=(self), camera=(), geolocation=(), payment=(), usb=(), serial=()
+  Referrer-Policy: no-referrer
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Resource-Policy: same-origin
+  Strict-Transport-Security: max-age=31536000
+  Cache-Control: no-cache
+
+# The line for Mac and Linux, to be read in the browser as well.
+/connect.sh
+  Content-Type: text/plain; charset=utf-8
