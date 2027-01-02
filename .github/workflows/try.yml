@@ -17,18 +17,23 @@ jobs:
           echo "TRY real $REALCC"; clang --version | head -1 | sed 's/^/TRY /'
           mkdir -p "$RUNNER_TEMP/wrap"; clang -O1 ../try/clang.c -o "$RUNNER_TEMP/wrap/clang.exe"
           export BLOOD_CPU=x86-64 BLOOD_OBJ_CACHE=0 BLOOD_CC="$RUNNER_TEMP\\wrap\\clang.exe" STATIC_RUNTIME=1
-          for direct in 1 0; do
-            export BLOOD_DIRECT_LD=$direct BLOOD_CACHE_DIR="$RUNNER_TEMP/bc$direct"; mkdir -p "$BLOOD_CACHE_DIR"; rm -f "$RUNNER_TEMP/cc.log"
-            blood build bloodviewer.main -o "$RUNNER_TEMP/static$direct.exe" 2>&1 | tail -5 | cut -c1-900 | sed "s/^/TRY direct $direct: /" || true
-            grep -vE " -c " "$RUNNER_TEMP/cc.log" | cut -c1-1500 | tail -6 | sed 's/^/TRY log /'
+          for v in 1 2 3; do
+            unset BLOOD_WIN_DIRECT_LLD BLOOD_CC STATIC_RUNTIME
+            [ $v = 1 ] && export BLOOD_WIN_DIRECT_LLD=0 BLOOD_CC="$RUNNER_TEMP\\wrap\\clang.exe" STATIC_RUNTIME=1
+            [ $v = 2 ] && export BLOOD_WIN_DIRECT_LLD=0 BLOOD_CC="$RUNNER_TEMP\\wrap\\clang.exe"
+            [ $v = 3 ] && sed -i 's/libs: \["user32"\]/libs: ["user32", "libcmt", "libvcruntime", "ucrt"]/' package.blood
+            export BLOOD_CACHE_DIR="$RUNNER_TEMP/bc$v"; mkdir -p "$BLOOD_CACHE_DIR"; rm -f "$RUNNER_TEMP/cc.log"
+            blood build bloodviewer.main -o "$RUNNER_TEMP/static$v.exe" 2>&1 | tail -5 | cut -c1-900 | sed "s/^/TRY variant $v: /" || true
+            [ -f "$RUNNER_TEMP/cc.log" ] && grep -vE " -c " "$RUNNER_TEMP/cc.log" | cut -c1-1500 | tail -3 | sed 's/^/TRY log /'
           done
-          cp "$RUNNER_TEMP/static0.exe" "$RUNNER_TEMP/static.exe" || cp "$RUNNER_TEMP/static1.exe" "$RUNNER_TEMP/static.exe"
+          git checkout package.blood
+          for v in 3 1; do [ -f "$RUNNER_TEMP/static$v.exe" ] && ! cmp -s "$RUNNER_TEMP/static$v.exe" "$RUNNER_TEMP/bloodviewer.exe" && cp "$RUNNER_TEMP/static$v.exe" "$RUNNER_TEMP/static.exe"; done; true
           ls -l "$RUNNER_TEMP"/*.exe | sed 's/^/TRY /'
       - name: What is in the file
         run: |
           $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
           $tool = (Get-ChildItem "$vs\VC\Tools\MSVC\*\bin\Hostx64\x64\dumpbin.exe" | Select-Object -Last 1).FullName
-          if (Test-Path "$env:RUNNER_TEMP\static.exe") { & $tool /nologo /imports "$env:RUNNER_TEMP\static.exe" | Select-String "\.dll" | % { "TRY " + $_ } }
+          foreach ($v in 1, 2, 3) { if (Test-Path "$env:RUNNER_TEMP\static$v.exe") { "TRY variant $v needs: " + ((& $tool /nologo /imports "$env:RUNNER_TEMP\static$v.exe" | Select-String "^\s+\S+\.dll") -join " ") } }
           (Get-ItemProperty "HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\KnownDLLs").PSObject.Properties | ? { $_.Value -like "*.dll" } | % { "TRY known " + $_.Value }
       - name: Somebody has put other files next to it
         run: |
