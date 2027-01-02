@@ -13,9 +13,11 @@ jobs:
         shell: bash
         working-directory: connector
         run: |
-          export BLOOD_CPU=x86-64
-          export CCC_OVERRIDE_OPTIONS='s/^-fms-runtime-lib=dll$/-fms-runtime-lib=static/ s/^-lmsvcrt$/-llibcmt/ s/^-lvcruntime$/-llibvcruntime/ s/NODEFAULTLIB:libcmt/NODEFAULTLIB:libucrt/ +-lucrt'
-          blood build bloodviewer.main -o "$RUNNER_TEMP/static.exe" 2>&1 | cut -c1-600 | sed 's/^/TRY /' || true
+          export BLOOD_CPU=x86-64 BLOOD_DIRECT_LD=0 BLOOD_OBJ_CACHE=0 BLOOD_CACHE_DIR="$RUNNER_TEMP/bc"
+          mkdir -p "$BLOOD_CACHE_DIR"
+          export CCC_OVERRIDE_OPTIONS='s/^-lmsvcrt$/-llibcmt/ s/^-lvcruntime$/-llibvcruntime/ s/NODEFAULTLIB:libcmt/NODEFAULTLIB:libucrt/ +-lucrt +-Wl,/verbose:lib'
+          blood build bloodviewer.main -o "$RUNNER_TEMP/static.exe" > "$RUNNER_TEMP/log.txt" 2>&1 || true
+          grep -aE "CCC_OVERRIDE|error|undefined|duplicate|ok:" "$RUNNER_TEMP/log.txt" | cut -c1-500 | sort | uniq -c | head -40 | sed 's/^/TRY /'
           ls -l "$RUNNER_TEMP"/*.exe | sed 's/^/TRY /'
       - name: What is in the file
         run: |
