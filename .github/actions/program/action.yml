@@ -53,3 +53,10 @@ runs:
         if [ "$RUNNER_OS" = Windows ]; then name=bloodviewer.exe; else name=bloodviewer; fi
         blood build bloodviewer.main -o "$RUNNER_TEMP/$name"
         ls -l "$RUNNER_TEMP/$name"
+        # Anybody has to be able to build it again and compare, so the folder and the day must not matter.
+        cp -R . "$RUNNER_TEMP/another folder"
+        cd "$RUNNER_TEMP/another folder"
+        blood build bloodviewer.main -o "$RUNNER_TEMP/again-$name"
+        cmp "$RUNNER_TEMP/$name" "$RUNNER_TEMP/again-$name" || { [ "$RUNNER_OS" = Windows ] && echo "On Windows, they differ."; }
+        cc --version | head -n 1 || true
+        openssl dgst -sha256 "$RUNNER_TEMP/$name"
