@@ -1,11 +1,11 @@
 // Copyright (C) 2026 Manuel Herrador Muñoz
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// Takes the pictures for the Microsoft Store, in three languages. The shared screen is drawn, so nobody's desktop is
+// Takes the pictures for the Microsoft Store, in three languages, and the one at the top of README.md. The shared screen is drawn, so nobody's desktop is
 // in them. Everything else is the real page in a real session.
 //     cargo xtask && cd tests && node ../store/pictures.mjs
 import { fileURLToPath } from "node:url";
-import { launch, person, share, spy, until } from "../tests/browser.mjs";
+import { launch, person, PHONE, share, spy, until } from "../tests/browser.mjs";
 import { program } from "../tests/program.mjs";
 import { serve } from "../tests/server.mjs";
 
@@ -57,7 +57,9 @@ const drawn = (texts) => {
     return stream;
   };
 };
-const windows = `Object.defineProperty(Navigator.prototype, "userAgentData", { get: () => ({ platform: "Windows" }), configurable: true })`;
+const windows = `Object.defineProperty(Navigator.prototype, "userAgentData", { get: () => ({ platform: "Windows" }), configurable: true });
+  // This Windows is only a word, so nothing may open there.
+  Object.defineProperty(HTMLIFrameElement.prototype, "src", { set() {} })`;
 
 const server = await serve();
 const browser = await launch();
@@ -83,6 +85,36 @@ for (const [language, locale] of [["en", "en-US"], ["es", "es-ES"], ["zh", "zh-C
   await picture(helper, "3-helper");
   await other.context().close();
   await helper.context().close();
+  await app.stop();
+}
+
+// A phone that helps, and the computer that it sees.
+{
+  const locale = "en-US";
+  const helper = await person(browser, server.url, { size: PHONE, locale });
+  await until(helper, "home");
+  const before = [spy, `(${drawn})(${JSON.stringify(TEXTS.en)})`, windows];
+  const { person: other } = await share(helper, (link) => person(browser, link, { size: { width: 1180, height: 700 }, before, locale }));
+  await helper.click("#may-i");
+  await other.click("[data-when=asked] [data-do=allow]");
+  const app = await program();
+  await app.met;
+  app.yes();
+  await helper.waitForSelector("#watch[data-clicks]");
+  await helper.waitForFunction(() => document.querySelector("#watch-status").textContent === "", null, { timeout: 20_000 });
+  await helper.waitForTimeout(700);
+  const [phone, computer] = (await Promise.all([helper, other].map((page) => page.screenshot()))).map((png) => `data:image/png;base64,${png.toString("base64")}`);
+  const sheet = await browser.newPage({ viewport: { width: 1280, height: 640 }, deviceScaleFactor: 1.5 });
+  await sheet.setContent(`<style>
+    body { margin: 0; height: 640px; background: radial-gradient(70% 90% at 45% 50%, #4a0a10, #0a0a0b); font: 600 20px "IBM Plex Sans", system-ui, sans-serif; color: #ff8f8f; }
+    figure { position: absolute; margin: 0; text-align: center; }
+    img { display: block; border: 3px solid #b0333a; box-shadow: 0 18px 60px #000c; }
+    figcaption { margin-top: 16px; }
+    .phone { left: 70px; top: 34px; } .phone img { height: 528px; border-radius: 30px; }
+    .computer { right: 60px; top: 62px; } .computer img { width: 810px; border-radius: 14px; }
+  </style><figure class="phone"><img src="${phone}"><figcaption>The helper, on any device</figcaption></figure>
+  <figure class="computer"><img src="${computer}"><figcaption>The person who needs help</figcaption></figure>`);
+  await sheet.screenshot({ path: fileURLToPath(new URL("../docs/pictures/bloodviewer.png", import.meta.url)) });
   await app.stop();
 }
 await browser.close();

@@ -1,0 +1,344 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
+/// The only doors to macOS. The system asks the person before it lets any program through them: "Accessibility" in
+/// the privacy settings. Every event that goes this way is marked as made by a program.
+namespace bloodviewer
+
+@repr(C)
+@derive(Copy)
+pub struct Spot { x: f64, y: f64 }
+
+@repr(C)
+@derive(Copy)
+pub struct Area { x: f64, y: f64, width: f64, height: f64 }
+
+shareable extern service CoreGraphics {
+    fn may_post() -> bool = "CGPreflightPostEventAccess";
+    fn ask_to_post() -> bool = "CGRequestPostEventAccess";
+    fn displays(most: u32, @ptr mut ids: [u32], mut count: u32) -> i32 = "CGGetActiveDisplayList";
+    fn bounds(id: u32) -> Area = "CGDisplayBounds";
+    fn event(source: u64) -> u64 = "CGEventCreate";
+    fn mouse(source: u64, kind: u32, move at: Spot, button: u32) -> u64 = "CGEventCreateMouseEvent";
+    fn scroll(source: u64, unit: u32, wheels: u32, down: i32, across: i32, other: i32) -> u64 = "CGEventCreateScrollWheelEvent2";
+    fn keyboard(source: u64, code: u16, down: bool) -> u64 = "CGEventCreateKeyboardEvent";
+    fn set_text(event: u64, count: u64, @ptr text: [u16]) = "CGEventKeyboardSetUnicodeString";
+    fn location(event: u64) -> Spot = "CGEventGetLocation";
+    fn set_number(event: u64, field: u32, value: i64) = "CGEventSetIntegerValueField";
+    fn set_flags(event: u64, flags: u64) = "CGEventSetFlags";
+    fn post(tap: u32, event: u64) = "CGEventPost";
+}
+
+shareable extern service CoreFoundation {
+    fn release(thing: u64) = "CFRelease";
+    fn string(how: u64, text: std.ffi.CStr, encoding: u32) -> u64 = "CFStringCreateWithCString";
+    fn read_string(text: u64, @ptr mut into: [u8], size: i64, encoding: u32) -> bool = "CFStringGetCString";
+    fn data(how: u64, @ptr bytes: [u8], size: i64) -> u64 = "CFDataCreate";
+    fn bytes(data: u64) -> u64 = "CFDataGetBytePtr";
+    fn plist(how: u64, data: u64, options: u64, format: u64, error: u64) -> u64 = "CFPropertyListCreateWithData";
+    fn count(array: u64) -> i64 = "CFArrayGetCount";
+    fn item(array: u64, at: i64) -> u64 = "CFArrayGetValueAtIndex";
+    fn languages() -> u64 = "CFLocaleCopyPreferredLanguages";
+    fn notice(how: u64, seconds: f64, flags: u64, mut error: i32, words: u64) -> u64 = "CFUserNotificationCreate";
+    fn answer(notice: u64, seconds: f64, mut flags: u64) -> i32 = "CFUserNotificationReceiveResponse";
+    fn cancel(notice: u64) -> i32 = "CFUserNotificationCancel";
+}
+
+/// Which key makes which letter on the keyboard that the person uses.
+shareable extern service Carbon {
+    fn layout() -> u64 = "TISCopyCurrentASCIICapableKeyboardLayoutInputSource";
+    fn property(source: u64, name: u64) -> u64 = "TISGetInputSourceProperty";
+    fn kind() -> u8 = "LMGetKbdType";
+    fn translate(layout: u64, code: u16, action: u16, held: u32, kind: u32, options: u32, mut dead: u32, most: u64, mut count: u64, @ptr mut text: [u16]) -> i32 = "UCKeyTranslate";
+}
+
+/// `_exit`, and nothing else.
+shareable extern service MacLibc { fn exit(code: i32) = "_exit"; }
+
+priv struct Fingers {
+    /// Whether we have already asked for the permission.
+    asked: bool
+    /// Shift, Cmd, Option and Ctrl, as the system counts them.
+    flags: u64
+    held: Option<u8>
+    /// The place that we have asked for last, and when.
+    at: Point
+    moved: u64
+    /// The last click. A Mac wants to be told that the next one makes it a double click.
+    button: u8
+    clicks: i64
+    clicked: u64
+    clicked_at: Point
+    wheel_x: i32
+    wheel_y: i32
+}
+
+/// A double click takes at most half a second.
+priv const TWICE: u64 = 500_000_000
+/// The system needs a moment to move the pointer. Until then, we know better where it is.
+priv const MOMENT: u64 = 150_000_000
+
+pub layer MacDesk: Desk needs { CoreGraphics, CoreFoundation, Carbon, std.sys.Clock } {
+    let letters: Vec<u32> = letters_of_keys()
+    let fingers: std.sync.Mutex<Fingers> = std.sync.Mutex.new<Fingers>(Fingers {
+        asked: false, flags: 0, held: .None, at: Point { x: 0, y: 0 }, moved: 0,
+        button: 9, clicks: 0, clicked: 0, clicked_at: Point { x: 0, y: 0 }, wheel_x: 0, wheel_y: 0,
+    })
+
+    fn system() -> System { .Mac }
+
+    fn permit() -> Permit {
+        if CoreGraphics.may_post() { return .Yes }
+        let first = fingers.with(|mut f: Fingers| -> bool {
+            let first = !f.asked
+            f.asked = true
+            first
+        })
+        if first { let _ = CoreGraphics.ask_to_post() }
+        .Asking
+    }
+
+    fn screens() -> Vec<Screen> {
+        let all: Vec<Screen> = []
+        let ids: [u32; 16] = [0u32; 16]
+        let count: u32 = 0
+        if CoreGraphics.displays(16, mut ids, mut count) != 0 { return all }
+        for i in 0..count.to_u64() {
+            let b = CoreGraphics.bounds(ids[i])
+            all.push(Screen {
+                number: ids[i], left: b.x.to_i32(), top: b.y.to_i32(), width: b.width.to_u32(), height: b.height.to_u32(),
+            })
+        }
+        all
+    }
+
+    fn place() -> Option<Point> {
+        let e = CoreGraphics.event(0)
+        if e == 0 { return .None }
+        let s = CoreGraphics.location(e)
+        CoreFoundation.release(e)
+        .Some(Point { x: s.x.floor().to_i32(), y: s.y.floor().to_i32() })
+    }
+
+    fn point_at(p: Point) {
+        let now = std.sys.Clock.now()
+        let (held, flags, clicks) = fingers.with(|mut f: Fingers| -> (Option<u8>, u64, i64) {
+            f.at = p
+            f.moved = now
+            (f.held, f.flags, f.clicks)
+        })
+        // Moved, or dragged with the left, the right or another button.
+        let kind: u32 = match held { .None => 5, .Some(0) => 6, .Some(1) => 7, _ => 27 }
+        send_mouse(kind, p, held ?? 0, flags, if held.is_some() { clicks } else { 0 })
+    }
+
+    fn button(which: u8, down: bool) {
+        let now = std.sys.Clock.now()
+        let here: Option<Point> = pointer_now()
+        let (at, flags, clicks) = fingers.with(|mut f: Fingers| -> (Point, u64, i64) {
+            let at = if now < f.moved + MOMENT { f.at } else { here ?? f.at }
+            if down {
+                let again = f.button == which && now < f.clicked + TWICE && near(at, f.clicked_at)
+                f.clicks = if again { f.clicks + 1 } else { 1 }
+                f.button = which
+                f.clicked = now
+                f.clicked_at = at
+                f.held = .Some(which)
+            } else {
+                f.held = .None
+            }
+            (at, f.flags, f.clicks)
+        })
+        let first: u32 = if which == 0 { 1 } else if which == 1 { 3 } else { 25 }
+        send_mouse(if down { first } else { first + 1 }, at, which, flags, clicks)
+    }
+
+    fn wheel(dx: i16, dy: i16) {
+        // One step is 40 points.
+        let (x, y) = fingers.with(|mut f: Fingers| -> (i32, i32) {
+            f.wheel_x += dx.to_i32()
+            f.wheel_y += dy.to_i32()
+            let steps = (f.wheel_x / 3, f.wheel_y / 3)
+            f.wheel_x = f.wheel_x % 3
+            f.wheel_y = f.wheel_y % 3
+            steps
+        })
+        if x != 0 || y != 0 { put(CoreGraphics.scroll(0, 0, 2, y, -x, 0)) }
+    }
+
+    fn key(code: u8, down: bool) {
+        let real: u16 = key_of(code, letters) ?? return
+        let mine = flag_of(code)
+        let flags = fingers.with(|mut f: Fingers| -> u64 {
+            if mine != 0 { f.flags = if down { f.flags | mine } else { (f.flags | mine) ^ mine } }
+            f.flags
+        })
+        let e = CoreGraphics.keyboard(0, real, down)
+        if e == 0 { return }
+        // Only these. The system would add the marks of the key before, and Cmd+C after an arrow would copy nothing.
+        CoreGraphics.set_flags(e, mark_of(code) | flags)
+        put(e)
+    }
+
+    fn letter(code: u32) {
+        let units: Vec<u16> = if code >= 0x1_0000 {
+            [(0xd800 + ((code - 0x1_0000) >> 10)).to_u16(), (0xdc00 + ((code - 0x1_0000) & 0x3ff)).to_u16()]
+        } else {
+            [code.to_u16()]
+        }
+        for down in [true, false] {
+            let e = CoreGraphics.keyboard(0, 0, down)
+            if e == 0 { return }
+            CoreGraphics.set_flags(e, 0)
+            CoreGraphics.set_text(e, units.len(), units)
+            put(e)
+        }
+    }
+
+    fn done() {}
+}
+
+priv fn pointer_now() -> Option<Point> needs { CoreGraphics, CoreFoundation } {
+    let e = CoreGraphics.event(0)
+    if e == 0 { return .None }
+    let s = CoreGraphics.location(e)
+    CoreFoundation.release(e)
+    .Some(Point { x: s.x.floor().to_i32(), y: s.y.floor().to_i32() })
+}
+
+priv fn send_mouse(kind: u32, at: Point, which: u8, flags: u64, clicks: i64) needs { CoreGraphics, CoreFoundation } {
+    let e = CoreGraphics.mouse(0, kind, move Spot { x: at.x.to_f64(), y: at.y.to_f64() }, which.to_u32())
+    if e == 0 { return }
+    CoreGraphics.set_flags(e, flags)
+    // Field 1: how many clicks in a row.
+    if clicks > 0 { CoreGraphics.set_number(e, 1, clicks) }
+    put(e)
+}
+
+/// Into the stream of events where those of real mice and keyboards begin.
+priv fn put(event: u64) needs { CoreGraphics, CoreFoundation } {
+    if event == 0 { return }
+    CoreGraphics.post(0, event)
+    CoreFoundation.release(event)
+}
+
+priv fn near(a: Point, b: Point) -> bool { (a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y) <= 25 }
+
+/// Keys that a small keyboard makes with Fn say so, and arrows belong to the number pad as well.
+pub fn mark_of(code: u8) -> u64 {
+    if code >= 0x25 && code <= 0x28 { return 0xa0_0000 }
+    if (code >= 0x21 && code <= 0x24) || code == 0x2d || code == 0x2e || (code >= 0x70 && code <= 0x87) { return 0x80_0000 }
+    0
+}
+
+/// Shift, Ctrl, Alt and the Windows key. What Ctrl is elsewhere, is Cmd on a Mac, and the Windows key is its Ctrl.
+pub fn flag_of(code: u8) -> u64 {
+    match code { 0x10 => 0x2_0000, 0x11 => 0x10_0000, 0x12 => 0x8_0000, 0x5b => 0x4_0000, _ => 0 }
+}
+
+/// From the numbers of Windows to those of a Mac. `letters` has the letter of each key on this keyboard.
+pub fn key_of(code: u8, letters: [u32]) -> Option<u16> {
+    let special: [(u8, u16); 37] = [
+        // Backspace, Tab, Enter, Escape, Space
+        (0x08, 51), (0x09, 48), (0x0d, 36), (0x1b, 53), (0x20, 49),
+        // Shift, Ctrl as Cmd, Alt as Option, Windows as Ctrl, menu
+        (0x10, 56), (0x11, 55), (0x12, 58), (0x5b, 59), (0x5d, 110),
+        // Page up, Page down, End, Home, arrows
+        (0x21, 116), (0x22, 121), (0x23, 119), (0x24, 115), (0x25, 123), (0x26, 126), (0x27, 124), (0x28, 125),
+        // Print, Insert, Delete
+        (0x2c, 105), (0x2d, 114), (0x2e, 117),
+        // F1 to F12
+        (0x70, 122), (0x71, 120), (0x72, 99), (0x73, 118), (0x74, 96), (0x75, 97), (0x76, 98), (0x77, 100),
+        (0x78, 101), (0x79, 109), (0x7a, 103), (0x7b, 111),
+        // + , - . where most keyboards have them
+        (0xbb, 24), (0xbc, 43), (0xbd, 27), (0xbe, 47),
+    ]
+    for (windows, own) in special { if windows == code { return .Some(own) } }
+    let wanted: u32 = if code >= 0x41 && code <= 0x5a { code.to_u32() + 0x20 } else if code >= 0x30 && code <= 0x39 { code.to_u32() } else { return .None }
+    for i in 0..letters.len() { if letters[i] == wanted { return .Some(i.to_u16()) } }
+    // The places of an American keyboard, for a layout that we couldn't read.
+    for (letter, own) in AMERICAN { if letter.to_u32() == wanted { return .Some(own) } }
+    .None
+}
+
+priv const AMERICAN: [(u8, u16); 36] = [
+    (0x61, 0), (0x62, 11), (0x63, 8), (0x64, 2), (0x65, 14), (0x66, 3), (0x67, 5), (0x68, 4), (0x69, 34), (0x6a, 38),
+    (0x6b, 40), (0x6c, 37), (0x6d, 46), (0x6e, 45), (0x6f, 31), (0x70, 35), (0x71, 12), (0x72, 15), (0x73, 1), (0x74, 17),
+    (0x75, 32), (0x76, 9), (0x77, 13), (0x78, 7), (0x79, 16), (0x7a, 6),
+    (0x30, 29), (0x31, 18), (0x32, 19), (0x33, 20), (0x34, 21), (0x35, 23), (0x36, 22), (0x37, 26), (0x38, 28), (0x39, 25),
+]
+
+/// UTF-8, for strings of the system.
+priv const UTF8: u32 = 0x0800_0100
+
+/// The letter of each of the first 51 keys. Empty if the system doesn't tell.
+priv fn letters_of_keys() -> Vec<u32> needs { Carbon, CoreFoundation } {
+    let all: Vec<u32> = []
+    let source = Carbon.layout()
+    if source == 0 { return all }
+    defer CoreFoundation.release(source)
+    let name = CoreFoundation.string(0, c"TISPropertyUnicodeKeyLayoutData", UTF8)
+    defer CoreFoundation.release(name)
+    let data = Carbon.property(source, name)
+    if data == 0 { return all }
+    let layout = CoreFoundation.bytes(data)
+    for code in 0u16..51u16 {
+        let text: [u16; 4] = [0u16; 4]
+        let dead: u32 = 0
+        let count: u64 = 0
+        // Action 3: only show. Option 1: no dead keys.
+        let failed = Carbon.translate(layout, code, 3, 0, Carbon.kind().to_u32(), 1, mut dead, 4, mut count, mut text)
+        all.push(if failed == 0 && count == 1 { text[0].to_u32() } else { 0 })
+    }
+    all
+}
+
+/// The language that the person likes best.
+pub fn mac_tongue() -> Tongue needs { CoreFoundation } {
+    let all = CoreFoundation.languages()
+    if all == 0 { return .English }
+    defer CoreFoundation.release(all)
+    if CoreFoundation.count(all) < 1 { return .English }
+    let text: [u8; 32] = [0u8; 32]
+    if !CoreFoundation.read_string(CoreFoundation.item(all, 0), mut text, 32, UTF8) { return .English }
+    if text[0] == 0x65 && text[1] == 0x73 { .Spanish } else if text[0] == 0x7a && text[1] == 0x68 { .Chinese } else { .English }
+}
+
+pub layer MacPerson(tongue: Tongue): Person needs { CoreFoundation, MacLibc } {
+    let window: std.sync.Mutex<u64> = std.sync.Mutex.new<u64>(0)
+
+    fn speaks() -> Tongue { tongue }
+
+    /// A Mac doesn't tell a program in a simple way that a link has opened it. So there is no link.
+    fn can_ask() -> bool { false }
+    fn agrees(_tongue: Tongue) -> bool { false }
+
+    fn say_ready(tongue: Tongue) {
+        let text = "<plist version=\"1.0\"><dict><key>AlertHeader</key><string>${TITLE}</string><key>AlertMessage</key><string>${ready_words(tongue)}</string></dict></plist>"
+        let bytes = std.bytes.of_str(text)
+        let data = CoreFoundation.data(0, bytes, bytes.len().to_i64())
+        let words = CoreFoundation.plist(0, data, 0, 0, 0)
+        CoreFoundation.release(data)
+        if words == 0 { return }
+        let error: i32 = 0
+        // 1: for information
+        let notice = CoreFoundation.notice(0, 0.0, 1, mut error, words)
+        CoreFoundation.release(words)
+        if notice == 0 { return }
+        window.with(|mut w: u64| -> () { w = notice })
+        let flags: u64 = 0
+        let _ = CoreFoundation.answer(notice, 0.0, mut flags)
+        window.with(|mut w: u64| -> () { w = 0 })
+    }
+
+    fn close_ready() {
+        let notice = window.with(|mut w: u64| -> u64 { w })
+        if notice != 0 { let _ = CoreFoundation.cancel(notice) }
+    }
+
+    fn end_now() {
+        let notice = window.with(|mut w: u64| -> u64 { w })
+        if notice != 0 { let _ = CoreFoundation.cancel(notice) }
+        MacLibc.exit(0)
+    }
+}

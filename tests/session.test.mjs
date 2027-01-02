@@ -475,7 +475,7 @@ test("the page talks to nobody else, and tells the browser to be strict", async 
   assert.match(policy, /^default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; /);
   assert.ok(!policy.includes("unsafe-inline") && !policy.includes("http"));
   // This site, and the small program on the same PC. Nothing else.
-  assert.match(policy, /; connect-src 'self' ws:\/\/127\.0\.0\.1:47816; /);
+  assert.match(policy, /; connect-src 'self' ws:\/\/127\.0\.0\.1:47816; frame-src bloodviewer:; /);
   assert.equal(answer.headers()["referrer-policy"], "no-referrer");
   assert.equal(await page.evaluate(() => document.cookie), "");
   // The Microsoft Store has this address, too.
@@ -501,7 +501,7 @@ test("everything is said in three languages", async () => {
       const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
       while (walker.nextNode()) {
         const words = walker.currentNode.data.trim();
-        const free = walker.currentNode.parentElement.closest("noscript, #language, [data-key]");
+        const free = walker.currentNode.parentElement.closest("noscript, #language, [data-key], [translate=no]");
         if (language === "zh" && !free && /[a-z]{2,}/i.test(words) && !/[\u4e00-\u9fff]/.test(words) && words !== "BloodViewer") out.push(`page, ${language}: ${words}`);
       }
     }

@@ -1,0 +1,21 @@
+<!doctype html>
+<!-- Copyright (C) 2026 Manuel Herrador Muñoz
+     SPDX-License-Identifier: AGPL-3.0-only
+     A window that writes down what the mouse and the keyboard do to it, with the same words as watcher.ps1. -->
+<meta charset="utf-8"><title>Watcher</title>
+<style>html, body, textarea { margin: 0; width: 100%; height: 100%; box-sizing: border-box; font: 24px sans-serif; }</style>
+<textarea autofocus></textarea>
+<script>
+window.log = [];
+const box = document.querySelector("textarea");
+const key = ({ key }) => ({ Shift: "ShiftKey" })[key] ?? key;
+const on = (name, work) => box.addEventListener(name, (event) => { const line = work(event); if (line) log.push(line); });
+on("mousedown", (e) => `down ${["Left", "Middle", "Right"][e.button]} ${e.screenX},${e.screenY}${e.detail > 1 ? ` times ${e.detail}` : ""}`);
+on("mouseup", (e) => `up ${["Left", "Middle", "Right"][e.button]}`);
+on("mousemove", (e) => e.buttons && log.at(-1) !== "drag" && "drag");
+on("wheel", (e) => `wheel ${e.deltaY > 0 ? -120 : 120}`);
+on("keydown", (e) => !e.repeat && `key ${key(e)}`);
+on("keyup", (e) => `keyup ${key(e)}`);
+on("contextmenu", (e) => e.preventDefault());
+on("input", () => "text");
+</script>

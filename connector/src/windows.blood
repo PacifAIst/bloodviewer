@@ -40,6 +40,9 @@ shareable extern service User32 {
 /// Windows marks everything that goes through `SendInput` as done by a program, and that has to stay
 /// so: Unhand and others protect people by looking at that mark.
 pub layer WindowsDesk: Desk needs { User32 } {
+    fn system() -> System { .Windows }
+    fn permit() -> Permit { .Yes }
+
     fn screens() -> Vec<Screen> {
         let all: Vec<Screen> = []
         for i in 0u32..16u32 {
@@ -60,7 +63,7 @@ pub layer WindowsDesk: Desk needs { User32 } {
             mode[17] = 220
             if User32.display_settings(name, 0xffff_ffff, mut mode) == 0 { continue }
             all.push(Screen {
-                id: i.to_u8(), left: signed(mode[19]), top: signed(mode[20]), width: mode[43], height: mode[44],
+                number: i, left: signed(mode[19]), top: signed(mode[20]), width: mode[43], height: mode[44],
             })
         }
         all
@@ -101,11 +104,23 @@ pub layer WindowsDesk: Desk needs { User32 } {
         send(1, code.to_u32() | (scan << 16), flags, 0, 0)
     }
 
-    fn letter(unit: u16) {
-        // UNICODE, down and up
-        send(1, unit.to_u32() << 16, 4, 0, 0)
-        send(1, unit.to_u32() << 16, 6, 0, 0)
+    fn letter(code: u32) {
+        // Characters outside of the first 65,536 come as two halves.
+        if code >= 0x1_0000 {
+            send_unit(0xd800 + ((code - 0x1_0000) >> 10))
+            send_unit(0xdc00 + ((code - 0x1_0000) & 0x3ff))
+        } else {
+            send_unit(code)
+        }
     }
+
+    fn done() {}
+}
+
+/// UNICODE, down and up
+priv fn send_unit(unit: u32) needs { User32 } {
+    send(1, unit << 16, 4, 0, 0)
+    send(1, unit << 16, 6, 0, 0)
 }
 
 priv fn send(kind: u32, a: u32, b: u32, c: u32, d: u32) needs { User32 } {
@@ -123,41 +138,40 @@ pub fn signed(raw: u32) -> i32 {
 
 priv fn bits(n: i32) -> u32 { if n < 0 { (n.to_i64() + 0x1_0000_0000).to_u32() } else { n.to_u32() } }
 
-/// The language that Windows itself speaks. Its "Yes" and "No" are in that language too.
-pub fn speaks() -> Tongue needs { User32 } {
-    let family = User32.ui_language() & 0x3ff
-    if family == 0x0a { .Spanish } else if family == 0x04 { .Chinese } else { .English }
-}
-
-/// Asks the person at the PC. No web page can press this button, "No" is the preselected one, and
-/// the helper can't press it either, because nothing is obeyed before.
-pub fn person_agrees(tongue: Tongue) -> bool needs { User32 } {
-    // YESNO, ICONWARNING, DEFBUTTON2, SETFOREGROUND, TOPMOST. The answer 6 means yes.
-    User32.message_box(0, wide(question(tongue)), wide(TITLE), 0x50134) == 6
-}
-
-/// For people who have opened the program and wonder what it does.
-pub fn say_ready(tongue: Tongue) needs { User32 } {
-    // OK, ICONINFORMATION, SETFOREGROUND
-    let _ = User32.message_box(0, wide(ready_words(tongue)), wide(TITLE), 0x10040)
-}
-
-/// Closes the window that says that we are ready.
-pub fn close_ready() needs { User32 } {
-    let class = wide("#32770")
-    let title = wide(TITLE)
-    let window: u64 = 0
-    for _i in 0..32 {
-        window = User32.next_window(0, window, class, title)
-        if window == 0 { return }
-        let process: u32 = 0
-        let _ = User32.window_owner(window, mut process)
-        // WM_CLOSE
-        if process == User32.process_id() { let _ = User32.post(window, 0x10, 0, 0) }
+pub layer WindowsPerson: Person needs { User32 } {
+    /// The language that Windows itself speaks. Its "Yes" and "No" are in that language too.
+    fn speaks() -> Tongue {
+        let family = User32.ui_language() & 0x3ff
+        if family == 0x0a { .Spanish } else if family == 0x04 { .Chinese } else { .English }
     }
-}
 
-/// Ends everything at once, also a question that nobody has answered.
-pub fn end_now() needs { User32 } { User32.exit(0) }
+    fn can_ask() -> bool { true }
+
+    fn agrees(tongue: Tongue) -> bool {
+        // YESNO, ICONWARNING, DEFBUTTON2, SETFOREGROUND, TOPMOST. The answer 6 means yes.
+        User32.message_box(0, wide(question(tongue)), wide(TITLE), 0x50134) == 6
+    }
+
+    fn say_ready(tongue: Tongue) {
+        // OK, ICONINFORMATION, SETFOREGROUND
+        let _ = User32.message_box(0, wide(ready_words(tongue)), wide(TITLE), 0x10040)
+    }
+
+    fn close_ready() {
+        let class = wide("#32770")
+        let title = wide(TITLE)
+        let window: u64 = 0
+        for _i in 0..32 {
+            window = User32.next_window(0, window, class, title)
+            if window == 0 { return }
+            let process: u32 = 0
+            let _ = User32.window_owner(window, mut process)
+            // WM_CLOSE
+            if process == User32.process_id() { let _ = User32.post(window, 0x10, 0, 0) }
+        }
+    }
+
+    fn end_now() { User32.exit(0) }
+}
 
 priv fn wide(text: str) -> Vec<u16> { std.sys.utf8_to_utf16_nul(text) }

@@ -6,7 +6,7 @@
 //
 // This file asks and shows. The rules about who may see what, and when, are kept with the keys: crates/bv-crypto.
 import { Call } from "./call.js";
-import { Connector, onWindows, permission } from "./connector.js";
+import { Connector, LINUX_BLIND, MAC, openInstalled, ownSystem, permission, WINDOWS } from "./connector.js";
 import { Control, touches } from "./control.js";
 import { Keys } from "./keys.js";
 import * as languages from "./languages.js";
@@ -475,8 +475,11 @@ async function checked(answer) {
   trusted = true;
   // The digits were just typed, so the browser still allows this. The helper doesn't wait for it.
   openSmall();
-  $("clicks").hidden = !onWindows();
-  tellThem(TRUSTED, onWindows() ? 1 : 0);
+  const system = ownSystem();
+  $("clicks").hidden = system === null;
+  $("get-windows").hidden = system !== WINDOWS;
+  $("get-others").hidden = system === WINDOWS;
+  tellThem(TRUSTED, system === null ? 0 : 1);
   await call.show(screen);
   say("sharing-status", "");
   drawPaused();
@@ -486,7 +489,7 @@ async function checked(answer) {
 const tellThem = (...message) => keys.say(new Uint8Array(message));
 
 /** Helper: what the person's page says. */
-function heard([what, more]) {
+function heard([what, more, system]) {
   if (what === TRUSTED && !trusted) {
     $("may-i").hidden = !more;
     return watch();
@@ -498,19 +501,19 @@ function heard([what, more]) {
       paused = what === PAUSED;
       break;
     case CLICK:
-      return startClicks(more);
+      return startClicks(more, system);
     case LOOK:
       if (clicks === "on") show("You can only look now.");
       return stopClicks();
     case NO:
-      show(["They would rather click themselves.", "They share only one window. To click, you need to see their entire screen."][more] ?? "");
+      show(["They would rather click themselves.", "They share only one window. To click, you need to see their entire screen.", "Their computer doesn’t let anybody click for them."][more] ?? "");
       return stopClicks();
     case RESTING:
     case FREE:
       resting = what === RESTING;
       break;
     case BLOCKED:
-      show("Windows protects this window. Only they can click there.");
+      show("Their computer protects this window. Only they can click there.");
   }
   drawWatch();
 }
@@ -534,7 +537,12 @@ function drawPaused() {
   document.body.dataset.clicks = clicks;
   nameTab();
   say("sharing-title", title);
-  const words = on ? "Move your mouse whenever you want: yours always comes first." : "They can only look. They can’t click or type.";
+  // Newer Linux desktops don't tell us where the mouse is, and ask the person themselves.
+  const hand =
+    connector?.system === LINUX_BLIND
+      ? "If your computer asks about remote control, allow it. You can take the mouse back at any moment."
+      : "Move your mouse whenever you want: yours always comes first.";
+  const words = on ? hand : "They can only look. They can’t click or type.";
   say("sharing-words", paused ? "Your helper sees nothing now. Press “Go on” to show your screen again." : words);
   for (const part of document.querySelectorAll("#clicks > *")) part.hidden = !part.dataset.when.split(" ").includes(clicks);
   for (const place of [document, small?.document]) {
@@ -553,7 +561,7 @@ function drawPaused() {
 /** Person: what the helper's page says. */
 function heardFromHelper(what) {
   if (what === MAY_I && clicks === "off") {
-    if (!onWindows() || refusals > 1) return tellThem(NO, 0);
+    if (ownSystem() === null || refusals > 1) return tellThem(NO, 0);
     clicks = "asked";
     drawPaused();
   }
@@ -574,6 +582,7 @@ async function allowClicks() {
   $("first-time").hidden = (await permission()) === "granted";
   say("clicks-status", "Looking for the program…");
   const mine = (connector = new Connector((what) => tell(() => (connector === mine ? fromConnector(what) : null))));
+  openInstalled();
   drawPaused();
 }
 
@@ -582,6 +591,13 @@ function fromConnector(what) {
     case "found":
       clicks = "found";
       return say("clicks-status", "The program is open. Press “Yes” in its window.");
+    case "asking":
+      clicks = "found";
+      return say("clicks-status", "Your Mac asks once. Switch on BloodViewer under “Accessibility”, and it goes on by itself.");
+    case "never":
+      leaveProgram();
+      refuseClicks(2);
+      return note("This computer doesn’t let any program click. Your helper can still look.");
     case "allowed":
       if (connector.choose(screen)) return beginClicks();
       leaveProgram();
@@ -602,7 +618,7 @@ function fromConnector(what) {
 function beginClicks() {
   clicks = "on";
   if (paused) connector.letGo();
-  tellThem(CLICK, connector.screens);
+  tellThem(CLICK, connector.screens, connector.system);
   // The hand that has just pressed "Yes" may still be moving.
   if (resting) tellThem(RESTING);
   drawPaused();
@@ -643,7 +659,7 @@ function mayI() {
   drawWatch();
 }
 
-function startClicks(screens) {
+function startClicks(screens, system) {
   control?.stop();
   clicks = "on";
   $("other-screen").hidden = screens < 2;
@@ -651,11 +667,16 @@ function startClicks(screens) {
     view: $("view"),
     video: $("screen"),
     field: $("field"),
+    mac: system === MAC,
     // Nobody can see what these would do.
     send: (...wish) => !paused && lost === null && keys.control(new Uint8Array(wish)),
     changed: drawKeys,
   });
   show(touches() ? "Tap to click. Hold for the other mouse button. Two fingers scroll." : "You can click and type now.");
+  // A Mac has other keys at the same places.
+  for (const [key, name, onMac] of [["Control", "Ctrl", "Cmd"], ["Meta", "Win", "Ctrl"], ["Alt", "Alt", "Option"]]) {
+    document.querySelector(`#keys [data-key=${key}]`).textContent = system === MAC ? onMac : name;
+  }
   drawWatch();
 }
 
@@ -670,7 +691,8 @@ function stopClicks() {
 /** The keys that stay down until the next one. */
 function drawKeys() {
   for (const key of document.querySelectorAll("#keys [data-key]")) {
-    if (["Control", "Alt"].includes(key.dataset.key)) key.setAttribute("aria-pressed", String(Boolean(control?.isSticky(key.dataset.key))));
+    if (control?.sticks(key.dataset.key)) key.setAttribute("aria-pressed", String(control.isSticky(key.dataset.key)));
+    else key.removeAttribute("aria-pressed");
   }
 }
 
@@ -956,6 +978,10 @@ const ACTIONS = {
   full,
   allow: () => tell(allowClicks),
   refuse: () => tell(() => refuseClicks()),
+  "copy-command": async () => {
+    await navigator.clipboard.writeText($("command").textContent);
+    say("command-word", "Copied");
+  },
   "may-i": () => tell(mayI),
   enough: () => tell(() => (tellThem(ENOUGH), show("You can only look now."), stopClicks())),
   "other-screen": () => tellThem(OTHER_SCREEN),

@@ -90,6 +90,7 @@ fn weigh(dist: &Path) -> Result {
             "_headers",
             "_routes.json",
             "_worker.js",
+            "connect.sh",
         ];
         if aside.iter().any(|end| name.contains(end)) {
             continue;

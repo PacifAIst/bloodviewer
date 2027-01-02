@@ -3,7 +3,7 @@
 
 # BloodViewer: build plan
 
-**Status, 31 December 2026: steps 0 to 4 and 6 are done, and online at [bloodviewer.com](https://bloodviewer.com). A phone sees the screen of a computer without installing anything. If the person says yes, it can also click and type there, through a program of 0.5 MB written in Blood. That program isn't in the Microsoft Store yet: the package is ready, and only the owner of the account can send it in. Everything else is still a plan.**
+**Status, 2 January 2027: steps 0 to 4, 6 and 7 are done, and online at [bloodviewer.com](https://bloodviewer.com). A phone sees the screen of a computer without installing anything. If the person says yes, it can also click and type there, through a program of 0.5 MB written in Blood, on Windows, Mac and Linux. For Windows it isn't in the Microsoft Store yet: the package is ready, and only the owner of the account can send it in. Everything else is still a plan.**
 
 Remote help for people who have never done it before. Open a link, press "Share my screen", and the person you trust can see it. If they need to click for you, one tiny program written in [Blood](https://github.com/anomalyco/blood) lets them. Everything is encrypted from device to device with post-quantum keys.
 
@@ -61,9 +61,9 @@ No QR code: whoever opens the link shares a screen, so it is always a computer, 
 
 | System | Can help | Can share the screen | Can be controlled |
 |---|---|---|---|
-| Windows 10 and 11 | Yes | Yes | **First** |
-| Mac | Yes | Yes, in Chrome, Edge or Firefox | Second |
-| Linux | Yes | Yes | Third |
+| Windows 10 and 11 | Yes | Yes | Yes |
+| Mac | Yes | Yes, in Chrome, Edge or Firefox | Yes, with an Apple chip |
+| Linux | Yes | Yes | Yes |
 | Android, iPhone | Yes | No, mobile browsers can't | No |
 
 ## 3. What we take from Tailzap
@@ -117,12 +117,12 @@ People who have Unhand and really want help press its "Pause for half an hour". 
 
 ## 6. The Blood connector
 
-One program, one job, about 1,000 lines. Few enough to read in an evening.
+One program, one job, about 1,500 lines for three systems. Few enough to read in an evening.
 
 **Where the hype meets the rules.** Blood came out on 22 December 2026 and is at 0.0.28. It is early pre-alpha, its Windows support is experimental, and its ownership checker has known gaps. That is why the connector is so small and holds no secrets.
 
 - Version and SHA-256 of the compiler are pinned. We upgrade on purpose, never automatically.
-- Built for old PCs as well (`BLOOD_CPU=generic`). Otherwise it needs a processor from about 2013 or newer.
+- Built for old PCs as well (`BLOOD_CPU=x86-64`). Otherwise it needs a processor from about 2013 or newer.
 - If Blood lets us down later, the same 1,000 lines can be written in Rust. Nothing else in this plan changes.
 
 ### How it talks to the page
@@ -147,7 +147,8 @@ Fixed sizes, binary, and nothing else is accepted.
 | Key | Which one, down or up, for shortcuts and special keys. The connector has a short list of allowed ones |
 | Text | One character, so that ñ, é and 漢 work whatever keyboard each person has |
 | Let go | Nothing stays pressed |
-| Resting, free, blocked | The person's hand has won, the helper may go on, or Windows protects this window (connector to page) |
+| Resting, free, blocked | The person's hand has won, the helper may go on, or the system protects this window (connector to page) |
+| Asking, never | The system is asking the person, or won't allow it at all (connector to page) |
 
 Every byte is in [docs/PROTOCOL.md](docs/PROTOCOL.md), section 8.
 
@@ -168,19 +169,19 @@ There is no message to start a program, read a file or read the clipboard. A sto
 | Windows | `SendInput` | None |
 | Mac | `CGEventPost` | Accessibility, once |
 | Linux, X11 | XTest | None |
-| Linux, Wayland | The RemoteDesktop portal | Asked every session |
+| Linux, Wayland | XTest through XWayland | The desktop asks the person by itself. Not tried on a real one yet |
 
-Blood is tested on Macs with Apple chips and macOS 15 or newer. Intel Macs are cross-compiled and untested, so we promise nothing there.
+Macs need an Apple chip. Intel Macs are refused with a clear word, because nobody has tested them.
 
 ## 7. Getting the connector
 
 | System | Main way | Extra |
 |---|---|---|
 | Windows | Button to the Microsoft Store. Microsoft signs the package, so there should be no warning | `winget install`, with a copy button |
-| Mac | `curl -fsSL https://bloodviewer.com/connect.sh \| sh` | Homebrew |
-| Linux | The same command | deb and rpm |
+| Mac | `curl -fsSL https://bloodviewer.com/connect.sh \| sh` | Homebrew, later |
+| Linux | The same command | deb and rpm, later |
 
-- The Store button comes first because "open a terminal and paste this" is what scammers say. The command sits behind "Other ways", with a warning: *never paste a command because a caller tells you to.*
+- The Store button comes first because "open a terminal and paste this" is what scammers say. On a Mac and on Linux the command sits behind "You don't have it yet?", with a warning: *never paste a command because a caller tells you to.*
 - The script is short and readable, contains the SHA-256 of the file, and refuses anything else. It needs no administrator.
 - **The Store's rules that matter to us:**
   - The first lines of the description say that the connector needs a browser and our page.
@@ -189,8 +190,8 @@ Blood is tested on Macs with Apple chips and macOS 15 or newer. Intel Macs are c
   - No drivers and no services, which we don't have anyway.
   - An individual account can't publish something that has to ask for payment data. So plans are sold on the website, never in the connector.
   - The rules don't mention programs that click for somebody else. We explain it in the notes for the testers, with a film, and send in a first version early (step 4) to hear a no while it's still cheap.
-- Files are built by GitHub Actions with an attestation, so anyone can check that they come from this source.
-- The page can open an installed connector through a `bloodviewer:` link.
+- On Linux, the same source gives the same bytes on two different computers. So anyone can build the connector again and compare it with the one online. Windows still writes something of its own into the file.
+- On Windows, the page opens an installed connector by itself, through a `bloodviewer:` link. A Mac and Linux get no such link: there the connector can't know whether a person or a page has opened it.
 - An unsigned file outside of the Store can still be stopped by Smart App Control.
 
 ## 8. Connection
@@ -234,7 +235,7 @@ Limits that the build checks. If one is broken, the build fails.
 | | Limit | Measured |
 |---|---|---|
 | Page, first load, compressed | 500 KB | **278 KB**, of which 151 KB are the encryption, 71 KB the fonts and 11 KB the three languages |
-| Connector for Windows | 1 MB | **513 KB** |
+| Connector | 1 MB | **Windows 513 KB, Mac 527 KB, Linux 555 KB** |
 | Connector, memory | 15 MB | **6 MB**, of which 2.6 MB are its own. With its window open, 13.6 MB |
 | Connector, processor when nobody moves the mouse | about 0% | 0 ms in 10 seconds |
 | From link to first picture, on a normal line | 5 s | |
@@ -316,7 +317,7 @@ Plus VAT. **Only helpers count.** The people who are helped are always free, and
 | 4 | **Control on Windows** | **Done, 31 December 2026,** except for sending it to the Store, which needs the author's account. On a real Windows, a helper with a phone opens Notepad and writes "¡Olé, señor!" |
 | 5 | **Attack it** | See section 14 |
 | 6 | **Look, with UI UX Pro Max** (done early, right after step 2) | Five people who aren't technical get help without instructions |
-| 7 | **The connector everywhere** | One program for Windows, Mac and Linux that passes the same tests on all three. No window of its own beyond what is there now: the page already says who can click, and has "Stop" on top of everything. The page opens an installed connector by itself |
+| 7 | **The connector everywhere** | **Done, 2 January 2027.** One program for Windows, Mac and Linux that passes the same tests on all three. No window of its own beyond what is there now: the page already says who can click, and has "Stop" on top of everything. The page opens an installed connector by itself |
 | 8 | **Launch** | Page online, connector in the Store and in winget, README with a 15-second film. Our own measurements for the comparison are published |
 
 Steps 2 and 3 are useful without the connector, so they can go online first.
@@ -367,9 +368,22 @@ Steps 2 and 3 are useful without the connector, so they can go online first.
 - Without the Store, Windows warns about the program, because nobody has signed it. Some programs that unpack a zip lose the mark for this warning, so not everybody sees it.
 - Unhand next to it (step 5).
 
+**What step 7 has shown**
+
+- One proof for three systems: a real browser, the real program, and a window that writes down every click and letter. It types "¡Olé, señor! 漢字 🐱 €" on Windows, on a Mac, and on Linux with an American, a Spanish and a Russian keyboard.
+- One line installs the connector on a Mac and on Linux, and one removes it. The test also changes the file on the way, and nothing is installed.
+- GitHub's Linux and another one build the same bytes, and so do two Macs at GitHub.
+- The Mac test found a real mistake: after an arrow key, shortcuts did nothing. An arrow left its "Fn" mark in the system, and the next Cmd+C carried it. The test now copies and pastes twice.
+- A shortcut means the same on both sides: Ctrl+C of the helper arrives as Cmd+C on a Mac.
+
+**What step 7 has left**
+
+- A real Mac, where the system asks once for "Accessibility", and a real Linux desktop with Wayland (Ubuntu, Fedora). GitHub's computers have neither.
+- Intel Macs, if anybody asks for them.
+
 **What comes next, in this order (decided by the author on 31 December 2026)**
 
-1. Step 7, the connector for Mac and Linux, and the page opens an installed connector by itself.
+1. ~~Step 7, the connector for Mac and Linux, and the page opens an installed connector by itself.~~ Done.
 2. README.md on GitHub, right after step 7.
 3. Step 5, the attack, on all three systems at once.
 4. The Microsoft Store.
@@ -383,7 +397,7 @@ Steps 2 and 3 are useful without the connector, so they can go online first.
 - *Unhand next to it:* it has to notice the connector and cut the connection.
 - *The room:* floods of connections and links, and whether anybody can lock other people out.
 - *The address itself:* what a copy of the page at a similar name can do, and what an old connector does with a new page.
-- *Real people and devices:* Windows 10, Windows 11 Home, two screens, 125% and 150%, iPhone, a real Mac with Safari, a Chinese phone keyboard, somebody who isn't technical.
+- *Real people and devices:* Windows 10, Windows 11 Home, two screens, 125% and 150%, iPhone, a real Mac (also with Safari as the helper), Linux with Wayland, a Chinese phone keyboard, somebody who isn't technical.
 
 ## 14. How it is checked
 

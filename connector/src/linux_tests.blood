@@ -1,0 +1,23 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
+/// The names of keys and letters on Linux. What they do there is tried in test/proof.mjs.
+namespace bloodviewer
+
+test "every key that we let in has a name on Linux" {
+    for code in 0u32..256u32 {
+        assert is_key(code.to_u8()) == (symbol_of(code.to_u8()) != 0)
+    }
+    assert symbol_of(0x41) == 0x61
+    assert symbol_of(0x7b) == 0xffc9
+}
+
+test "letters have a place, even if the keyboard doesn't have them" {
+    assert place_of(0x51) == 24
+    assert place_of(0x43) == 54
+    assert place_of(0x4d) == 58
+    assert place_of(0x0d) == 0
+    assert symbol_of_letter(0xf1) == 0xf1
+    assert symbol_of_letter(0x20ac) == 0x20ac
+    assert symbol_of_letter(0x1f431) == 0x0101_f431
+}

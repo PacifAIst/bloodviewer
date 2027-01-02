@@ -21,26 +21,44 @@ priv const SILENCE: u64 = 10 * SECOND
 priv const PATIENCE: u64 = 120 * SECOND
 
 pub fn main() -> u8 {
-    provide { std.sys.Net.Live, std.sys.Poll.Live, std.sys.Clock.Live, std.sys.SystemEnv, std.tasks.PoolTasks, User32, WindowsDesk } {
-        let _ = try run()
-        // Whatever window is still open belongs to a session that is over.
-        end_now()
-        0
+    provide { std.sys.Net.Live, std.sys.Poll.Live, std.sys.Clock.Live, std.sys.SystemEnv, std.tasks.PoolTasks } {
+        // Only the part for this system is in the program. The others aren't even compiled into it.
+        match std.os.target() {
+            .Windows => provide { User32, WindowsDesk, WindowsPerson } { session() },
+            .Linux => {
+                let tongue = own_tongue()
+                provide { X11, Libc, LinuxDesk, LinuxPerson(tongue) } { session() }
+            },
+            .MacOs => {
+                let tongue = provide { CoreFoundation } { mac_tongue() }
+                provide { CoreGraphics, CoreFoundation, Carbon, MacLibc, MacDesk, MacPerson(tongue) } { session() }
+            },
+            .Wasm => {},
+        }
     }
+    0
 }
 
-priv fn run() needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Env, std.tasks.Tasks, User32, Desk } fails { std.sys.IoError } {
-    let tongue = speaks()
+priv fn session() needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Env, std.tasks.Tasks, Person, Desk } {
+    let _ = try run()
+    Desk.done()
+    // Whatever window is still open belongs to a session that is over.
+    Person.end_now()
+}
+
+priv fn run() needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Env, std.tasks.Tasks, Person, Desk } fails { std.sys.IoError } {
+    let tongue = Person.speaks()
     let page = wait_for_page(tongue)?
     defer std.sys.Net.close_quiet(move page)
     // Nobody is listening any more, so there can't be a second page.
     let line = Line.new(page)?
     defer { let _ = try std.sys.Poll.close(mut line.poller) }
     let by_link = std.os.args().len() > 0
-    if by_link && !ask(page, mut line, tongue) { return }
+    if by_link && (!Person.can_ask() || !ask(page, mut line, tongue)) { return }
+    if !may(page, mut line)? { return }
     let hand = Hand.new()
     defer hand.let_go()
-    std.sys.Net.send(page, welcome(hand.screens))?
+    std.sys.Net.send(page, welcome(Desk.system(), hand.screens))?
     obey(page, mut line, mut hand)?
 }
 
@@ -94,21 +112,47 @@ priv fn Line.hear(mut line: Line, page: std.os.Fd, until: u64) -> Heard
 /// The question, in a window of its own. Meanwhile we go on listening: if the page leaves, or wants
 /// anything before the answer, it is over, and the window disappears with us.
 priv fn ask(page: std.os.Fd, mut line: Line, tongue: Tongue) -> bool
-    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.tasks.Tasks, User32 }
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.tasks.Tasks, Person }
 {
     let until = std.sys.Clock.now() + PATIENCE
     scope {
-        let answer = fork { person_agrees(tongue) }
+        let answer = fork { Person.agrees(tongue) }
         while !answer.is_finished() {
             let now = std.sys.Clock.now()
-            if now >= until { end_now() }
+            if now >= until { Person.end_now() }
             match (line.hear(page, now + SECOND / 10) catch { std.sys.IoError { .. } => Heard.Gone }) {
                 .Nothing => {},
-                .Gone => end_now(),
-                .Orders(orders) => for wish in orders { if wish != .Here { end_now() } },
+                .Gone => Person.end_now(),
+                .Orders(orders) => for wish in orders { if wish != .Here { Person.end_now() } },
             }
         }
         std.tasks.Task.join_ok(move answer)
+    }
+}
+
+/// Waits until the system lets us use the mouse. Some ask the person, and the page explains that question.
+priv fn may(page: std.os.Fd, mut line: Line) -> bool
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, Desk } fails { std.sys.IoError }
+{
+    let until = std.sys.Clock.now() + PATIENCE
+    let told = false
+    loop {
+        match Desk.permit() {
+            .Yes => return true,
+            .Never => {
+                tell(page, .Some(.Never))?
+                return false
+            },
+            .Asking => if !told { tell(page, .Some(.Asking))? },
+        }
+        told = true
+        let now = std.sys.Clock.now()
+        if now >= until { return false }
+        match line.hear(page, now + SECOND / 2)? {
+            .Nothing => {},
+            .Gone => return false,
+            .Orders(orders) => for wish in orders { if wish != .Here { return false } },
+        }
     }
 }
 
@@ -129,7 +173,7 @@ priv fn ready(fd: std.os.Fd, until: u64) -> bool
 
 /// The first connection that comes from our own page. All others are sent away.
 priv fn wait_for_page(tongue: Tongue) -> std.os.Fd
-    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.tasks.Tasks, User32 } fails { std.sys.IoError }
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.tasks.Tasks, Person } fails { std.sys.IoError }
 {
     let listener = std.sys.Net.listen(std.sys.SocketAddr.localhost(PORT), std.sys.ListenOptions { backlog: 4 })?
     defer std.sys.Net.close_quiet(move listener)
@@ -137,16 +181,16 @@ priv fn wait_for_page(tongue: Tongue) -> std.os.Fd
     let quick = welcome_guest(listener, start + QUIET_START)?
     if move quick is .Some(page) { return page }
     scope {
-        let window = fork { say_ready(tongue) }
+        let window = fork { Person.say_ready(tongue) }
         defer std.tasks.Task.cancel(move window)
         let guest = welcome_guest(listener, start + WAIT_FOR_PAGE) catch { std.sys.IoError { .. } => Option<std.os.Fd>.None }
         let .Some(page) = guest else {
-            end_now()
+            Person.end_now()
             fail std.sys.io(std.sys.IoKind.TimedOut, "")
         }
         // The window may just be opening, so once isn't always enough.
         while !window.is_finished() {
-            close_ready()
+            Person.close_ready()
             let _ = try std.tasks.sleep(std.time.millis(50))
         }
         page

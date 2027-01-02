@@ -7,7 +7,7 @@ namespace bloodviewer
 
 /// How long the helper waits after the person has moved the mouse.
 pub const REST: u64 = 2_000_000_000
-/// Windows moves the pointer a moment after we have asked. Whatever takes longer never comes.
+/// The system moves the pointer a moment after we have asked. Whatever takes longer never comes.
 pub const LATE: u64 = 150_000_000
 /// A few pixels are a table that shakes, not a hand.
 priv const STILL: i32 = 3
@@ -19,8 +19,12 @@ pub enum News {
     Resting,
     /// The helper may go on.
     Free,
-    /// The pointer didn't move. Windows protects what is under it.
+    /// The pointer didn't move. The system protects what is under it.
     Blocked,
+    /// The system is asking the person whether we may use the mouse.
+    Asking,
+    /// This computer doesn't let us.
+    Never,
 }
 
 /// A place that we have asked for, and when.
@@ -99,13 +103,10 @@ pub fn Hand.act(mut h: Hand, now: u64, wish: Order) -> Option<News> needs { Desk
     match wish {
         .Here => {},
         .Move { screen, x, y } => {
-            for s in h.screens {
-                if s.id == screen {
-                    let to = place_on(s, x, y)
-                    Desk.point_at(to)
-                    h.asked.push(Asked { to, at: now })
-                    return news
-                }
+            if screen.to_u64() < h.screens.len() {
+                let to = place_on(h.screens[screen.to_u64()], x, y)
+                Desk.point_at(to)
+                h.asked.push(Asked { to, at: now })
             }
         },
         .Button { which, down } => {
@@ -122,14 +123,7 @@ pub fn Hand.act(mut h: Hand, now: u64, wish: Order) -> Option<News> needs { Desk
             if down && !was { h.keys.push(code) }
             if !down { drop_one(mut h.keys, code) }
         },
-        .Letter { code } => {
-            if code < 0x1_0000 {
-                Desk.letter(code.to_u16())
-            } else {
-                Desk.letter((0xd800 + ((code - 0x1_0000) >> 10)).to_u16())
-                Desk.letter((0xdc00 + ((code - 0x1_0000) & 0x3ff)).to_u16())
-            }
-        },
+        .Letter { code } => Desk.letter(code),
         .LetGo => h.let_go(),
     }
     news
