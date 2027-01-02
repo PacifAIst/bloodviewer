@@ -59,4 +59,10 @@ runs:
         blood build bloodviewer.main -o "$RUNNER_TEMP/again-$name"
         cmp "$RUNNER_TEMP/$name" "$RUNNER_TEMP/again-$name" || { [ "$RUNNER_OS" = Windows ] && echo "On Windows, they differ."; }
         cc --version | head -n 1 || true
+        if [ "$RUNNER_OS" = Linux ]; then
+          readelf -p .comment "$RUNNER_TEMP/$name"; clang --version | head -n 1; ld --version | head -n 1
+          for part in $(readelf -SW "$RUNNER_TEMP/$name" | grep -oE '\] \.[a-z_.]+' | cut -c3-); do
+            objcopy -O binary --only-section="$part" --set-section-flags "$part=alloc" "$RUNNER_TEMP/$name" part.bin; echo "PART $part $(stat -c %s part.bin) $(md5sum < part.bin)"
+          done
+        fi
         openssl dgst -sha256 "$RUNNER_TEMP/$name"
