@@ -1,0 +1,21 @@
+name: try
+on: { push: { branches: [try-mac] } }
+jobs:
+  mac:
+    strategy: { fail-fast: false, matrix: { on: [macos-15, macos-26] } }
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          cd try; clang -DPRIVATE -o offsets offsets.c || clang -o offsets offsets.c; ./offsets; sudo ./offsets
+          grep -nE "struct\s+(xsocket64|xinpcb64) \{" -A45 "$(xcrun --show-sdk-path)/usr/include/netinet/in_pcb.h" "$(xcrun --show-sdk-path)/usr/include/sys/socketvar.h" | sed 's/^/TRY /' | cut -c1-200 | grep -vE "^\S+ \S+-\s*$" | head -120
+      - if: always()
+        run: |
+          cd try; clang -framework CoreFoundation -o ask ask.c
+          ./ask & sleep 4
+          screencapture -x s.png || true
+          osascript -e 'tell application "System Events" to get name of every process whose background only is false' | sed 's/^/TRY visible /' || true
+          osascript -e 'tell application "System Events" to get {name, role, description} of every UI element of window 1 of process "UserNotificationCenter"' 2>&1 | sed 's/^/TRY elements /' || true
+          osascript -e 'tell application "System Events" to click button "Yes" of window 1 of process "UserNotificationCenter"' 2>&1 | sed 's/^/TRY click /' || true
+          wait; ./ask & sleep 3; osascript -e 'tell application "System Events" to click button "No" of window 1 of process "UserNotificationCenter"' 2>&1 | sed 's/^/TRY click /' || true; wait
