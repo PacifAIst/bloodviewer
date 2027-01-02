@@ -13,11 +13,16 @@ jobs:
         shell: bash
         working-directory: connector
         run: |
-          export BLOOD_CPU=x86-64 BLOOD_DIRECT_LD=0 BLOOD_OBJ_CACHE=0 BLOOD_CACHE_DIR="$RUNNER_TEMP/bc"
-          mkdir -p "$BLOOD_CACHE_DIR"
-          export CCC_OVERRIDE_OPTIONS='s/^-lmsvcrt$/-llibcmt/ s/^-lvcruntime$/-llibvcruntime/ s/NODEFAULTLIB:libcmt/NODEFAULTLIB:libucrt/ +-lucrt +-Wl,/verbose:lib'
-          blood build bloodviewer.main -o "$RUNNER_TEMP/static.exe" > "$RUNNER_TEMP/log.txt" 2>&1 || true
-          grep -aE "CCC_OVERRIDE|error|undefined|duplicate|ok:" "$RUNNER_TEMP/log.txt" | cut -c1-500 | sort | uniq -c | head -40 | sed 's/^/TRY /'
+          export REALCC=$(cygpath -w "$(which clang)") CCLOG="$RUNNER_TEMP\\cc.log"
+          echo "TRY real $REALCC"; clang --version | head -1 | sed 's/^/TRY /'
+          mkdir -p "$RUNNER_TEMP/wrap"; clang -O1 ../try/clang.c -o "$RUNNER_TEMP/wrap/clang.exe"
+          export BLOOD_CPU=x86-64 BLOOD_OBJ_CACHE=0 BLOOD_CC="$RUNNER_TEMP\\wrap\\clang.exe" STATIC_RUNTIME=1
+          for direct in 1 0; do
+            export BLOOD_DIRECT_LD=$direct BLOOD_CACHE_DIR="$RUNNER_TEMP/bc$direct"; mkdir -p "$BLOOD_CACHE_DIR"; rm -f "$RUNNER_TEMP/cc.log"
+            blood build bloodviewer.main -o "$RUNNER_TEMP/static$direct.exe" 2>&1 | tail -5 | cut -c1-900 | sed "s/^/TRY direct $direct: /" || true
+            grep -vE " -c " "$RUNNER_TEMP/cc.log" | cut -c1-1500 | tail -6 | sed 's/^/TRY log /'
+          done
+          cp "$RUNNER_TEMP/static0.exe" "$RUNNER_TEMP/static.exe" || cp "$RUNNER_TEMP/static1.exe" "$RUNNER_TEMP/static.exe"
           ls -l "$RUNNER_TEMP"/*.exe | sed 's/^/TRY /'
       - name: What is in the file
         run: |
