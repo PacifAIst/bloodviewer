@@ -10,8 +10,18 @@ test "the answer is the one of RFC 6455" {
     assert accept_key("short").is_none()
 }
 
+priv fn say(head: str) -> Knock { knock(std.bytes.of_str("$head\r\n\r\n")) }
+
 test "our page is let in" {
-    assert (answer(GOOD) ?? "").contains("101 Switching Protocols")
+    assert say(GOOD) is .Ours(reply) && reply.contains("101 Switching Protocols")
+}
+
+test "a page of another version hears about it" {
+    for number in ["2", "4", "9"] {
+        let other = GOOD.replace("GET /3 ", "GET /$number ")
+        assert say(other) is .OtherVersion(reply) && reply.contains("101 Switching Protocols")
+        assert say(other.replace("https://bloodviewer.com", "https://evil.example")) == .Stranger
+    }
 }
 
 test "nobody else is let in" {
@@ -23,7 +33,10 @@ test "nobody else is let in" {
         ("Origin: https://bloodviewer.com\r\n", ""),
         ("Host: 127.0.0.1:47816", "Host: evil.example:47816"),
         ("Host: 127.0.0.1:47816\r\n", ""),
-        ("GET /3 ", "GET /2 "),
+        ("GET /3 ", "GET / "),
+        ("GET /3 ", "GET /3/ "),
+        ("GET /3 ", "GET /30 "),
+        ("HTTP/1.1", "HTTP/1.0"),
         ("GET ", "POST "),
         ("Version: 13", "Version: 8"),
         ("Upgrade: websocket", "Upgrade: h2c"),
@@ -35,7 +48,7 @@ test "nobody else is let in" {
         let (from, to) = change
         let changed = GOOD.replace(from, to)
         assert changed != GOOD
-        assert answer(changed).is_none()
+        assert say(changed) == .Stranger
     }
 }
 
@@ -44,6 +57,8 @@ test "a stranger is sent away with the first wrong byte" {
     for size in 0..whole.len() { assert knock(whole[0..size]) == .More }
     assert knock(whole) is .Ours(reply) && reply.contains("101 Switching Protocols")
     for at in 0..FIRST_LINE.len() + 2 {
+        // The number of the version is a question of its own.
+        if at == 5 { continue }
         let wrong = whole.clone()
         wrong[at] = wrong[at] ^ 1
         assert knock(wrong.view_of()[0..at]) == .More
@@ -119,6 +134,7 @@ test "what the page hears" {
     assert news(.Asking) == [0x82, 1, 5]
     assert news(.Never) == [0x82, 1, 6]
     assert done(16) == [0x82, 2, 7, 16]
+    assert news(.Old) == [0x82, 1, 8]
 }
 
 test "random bytes never break it" (seed: u64, mut random: std.Tape) {

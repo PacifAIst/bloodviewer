@@ -13,8 +13,9 @@ priv const WS_GUID: str = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 pub const ENTRANCE: [u8; 6] = [(PORT >> 8).to_u8(), (PORT & 0xff).to_u8(), 127, 0, 0, 1]
 /// A browser needs about 600 bytes to ask.
 pub const MAX_HEAD: u64 = 4096
-/// How every request of our page begins. The number goes up when the messages change.
+/// How every request of our page begins. The number in it goes up when the messages change.
 pub const FIRST_LINE: str = "GET /3 HTTP/1.1"
+priv const NUMBER_AT: u64 = 5
 /// The longest message that has to fit into one frame.
 priv const MAX_BODY: u64 = 16
 
@@ -33,9 +34,8 @@ pub fn accept_key(key: str) -> Option<str> {
 
 /// Answers the request of a browser, or `None` if it doesn't come from our page. `head` is
 /// everything before the empty line. Each header that matters has to be there exactly once.
-pub fn answer(head: str) -> Option<str> {
+priv fn answer(head: str) -> Option<str> {
     let lines = head.split("\r\n")
-    if lines.len() < 2 || lines[0] != FIRST_LINE { return .None }
     let hosts: u64 = 0
     let origins: u64 = 0
     let upgrades: u64 = 0
@@ -83,18 +83,24 @@ pub enum Knock {
     Stranger,
     /// Our page, and the answer for it.
     Ours(str),
+    /// Our page, but it speaks another version. It can only hear that.
+    OtherVersion(str),
 }
 
 /// A stranger is sent away with the first byte that our page wouldn't send, so that nobody can keep the others waiting.
 pub fn knock(rx: [u8]) -> Knock {
     let line = std.bytes.of_str("${FIRST_LINE}\r\n")
-    for i in 0..(if rx.len() < line.len() { rx.len() } else { line.len() }) { if rx[i] != line[i] { return .Stranger } }
+    for i in 0..(if rx.len() < line.len() { rx.len() } else { line.len() }) {
+        let another = i == NUMBER_AT && rx[i] >= 0x30 && rx[i] <= 0x39
+        if rx[i] != line[i] && !another { return .Stranger }
+    }
     if rx.len() > MAX_HEAD { return .Stranger }
     // The empty line is the end. Our page sends nothing after it before it has heard from us.
     let end: u64 = empty_line(rx) ?? return .More
     if end + 4 != rx.len() { return .Stranger }
     let head: str = std.text.from_utf8_slice(rx[0..end]) ?? return .Stranger
-    .Ours(answer(head) ?? return .Stranger)
+    let reply: str = answer(head) ?? return .Stranger
+    if rx[NUMBER_AT] == line[NUMBER_AT] { .Ours(reply) } else { .OtherVersion(reply) }
 }
 
 priv fn empty_line(rx: [u8]) -> Option<u64> {
@@ -223,7 +229,7 @@ pub fn welcome(system: System, screens: [Screen]) -> Vec<u8> {
 }
 
 pub fn news(what: News) -> Vec<u8> {
-    message([match what { .Resting => 2u8, .Free => 3u8, .Blocked => 4u8, .Asking => 5u8, .Never => 6u8 }])
+    message([match what { .Resting => 2u8, .Free => 3u8, .Blocked => 4u8, .Asking => 5u8, .Never => 6u8, .Old => 8u8 }])
 }
 
 /// So many wishes are done, or forgotten. The page sends the next ones only then, so that "Stop" never has to wait behind

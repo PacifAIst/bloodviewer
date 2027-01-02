@@ -444,6 +444,46 @@ fn one_link_sees_eight_handshakes_at_most() {
     }
 }
 
+/// The most that someone in between can do: keep one side waiting with its code, and start over with the other one until
+/// both codes are the same. Each new code is one more try, except for the very first.
+#[test]
+fn someone_in_between_has_fifteen_tries() {
+    let mut rng = Fixed(5);
+    let invite = |role| Invitation::new(LinkSecret::from_bytes([7; 32]), role);
+    let (mut helpers, mut persons) = (invite(Role::Helper), invite(Role::Person));
+    // The six digits of a handshake between a real one and a false one.
+    let mut meet = |mut helper: Session, mut person: Session| {
+        for side in [&mut helper, &mut person] {
+            side.bind(b"offer").unwrap();
+            side.bind(b"answer").unwrap();
+        }
+        let offer = helper.start(&mut rng).unwrap();
+        round(&mut helper, &mut person, &mut rng, 0, &offer);
+        helper.code().unwrap()
+    };
+    let (mut helper_reads, mut person_expects) = (None, None);
+    let (mut tries, mut same) = (0, 0);
+    loop {
+        if let Ok(person) = persons.session(Timers::default()) {
+            person_expects = Some(meet(session(7, Role::Helper), person));
+        } else if let Ok(helper) = helpers.session(Timers::default()) {
+            helper_reads = Some(meet(helper, session(7, Role::Person)));
+        } else {
+            break;
+        }
+        if let (Some(reads), Some(expects)) = (&helper_reads, &person_expects) {
+            tries += 1;
+            same += u32::from(reads == expects);
+        } else if let Ok(helper) = helpers.session(Timers::default()) {
+            // Without the first code of the other side, there is nothing to compare yet.
+            helper_reads = Some(meet(helper, session(7, Role::Person)));
+            tries += 1;
+        }
+    }
+    assert_eq!(tries, 2 * u32::from(HANDSHAKES) - 1);
+    assert_eq!(same, 0, "fifteen in a million would be bad luck");
+}
+
 #[test]
 fn two_of_the_same_kind_do_not_get_together() {
     let mut rng = Fixed(1);

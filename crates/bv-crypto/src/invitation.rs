@@ -10,7 +10,8 @@ pub const HANDSHAKES: u8 = 8;
 ///
 /// Someone who holds the link and controls the server could sit in between and try until both sides
 /// have the same six digits. That takes about a million handshakes, so a few are enough for bad luck
-/// and too few for that. This is the only way to make a [`Session`], so nothing can go around it.
+/// and too few for that: 8 on each side make 15 comparisons. This is the only way to make a
+/// [`Session`], so nothing can go around it.
 pub struct Invitation {
     secret: LinkSecret,
     role: Role,

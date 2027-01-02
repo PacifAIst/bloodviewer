@@ -11,6 +11,7 @@
     "sessions": "node --test --test-force-exit --test-concurrency=1 session.test.mjs control.test.mjs"
   },
   "dependencies": {
+    "@puppeteer/browsers": "^3",
     "miniflare": "^5",
     "playwright-core": "^1",
     "ws": "^8"

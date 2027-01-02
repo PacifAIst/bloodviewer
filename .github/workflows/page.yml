@@ -14,13 +14,17 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      sum: ${{ steps.sum.outputs.sum }}
     steps:
       - uses: actions/checkout@v5
       - run: rustup toolchain install
       - run: rustup target add wasm32-unknown-unknown
       - run: cargo clippy --locked --target wasm32-unknown-unknown -p bv-cipher -- -D warnings
-      - run: npm install --global binaryen@134.0.0
+      - run: npm ci --prefix xtask && echo "$PWD/xtask/node_modules/.bin" >> "$GITHUB_PATH"
       - run: cargo xtask
+      - id: sum
+        run: echo "sum=$(sh .github/sum.sh dist)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
           name: page
@@ -58,7 +62,7 @@ jobs:
           sudo --preserve-env=PATH npm test
       - if: matrix.browser == 'chrome-141'
         run: |
-          npx --yes @puppeteer/browsers install chrome@141 --path "$RUNNER_TEMP"
+          npx @puppeteer/browsers install chrome@141 --path "$RUNNER_TEMP"
           CHROMIUM=$(ls "$RUNNER_TEMP"/chrome/*/chrome-linux64/chrome) npm run sessions
       - if: matrix.browser == 'firefox'
         run: |
@@ -112,6 +116,10 @@ jobs:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/program
@@ -124,6 +132,12 @@ jobs:
           else
             mv bloodviewer "programs/${{ matrix.name }}"
           fi
+      # GitHub signs that this file was made here, and from which source. Anybody can check that:
+      #     gh attestation verify file --repo PacifAIst/bloodviewer
+      - if: github.event_name == 'push'
+        uses: actions/attest@v4
+        with:
+          subject-path: ${{ runner.temp }}/programs/${{ matrix.name }}
       - uses: actions/upload-artifact@v4
         with:
           name: program-${{ matrix.name }}
@@ -135,13 +149,30 @@ jobs:
     if: ${{ !cancelled() && !failure() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      attestations: read
+    outputs:
+      sum: ${{ steps.sum.outputs.sum }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v5
         with: { name: page, path: dist }
       - uses: actions/download-artifact@v5
         with: { pattern: "program*", path: programs, merge-multiple: true }
+      - name: They are what was built here
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SUM: ${{ needs.build.outputs.sum }}
+        run: |
+          [ "$(sh .github/sum.sh dist)" = "$SUM" ]
+          if [ "$GITHUB_EVENT_NAME" != push ]; then exit 0; fi
+          for file in programs/*; do
+            gh attestation verify "$file" --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/page.yml" --source-ref "$GITHUB_REF"
+          done
       - run: sh connector/publish.sh programs dist
+      - id: sum
+        run: echo "sum=$(sh .github/sum.sh dist)" >> "$GITHUB_OUTPUT"
       - if: needs.known.outputs.hit != 'true'
         uses: actions/cache/save@v4
         with: { path: programs, key: "programs-${{ hashFiles('connector/**', 'web/connect.sh', 'web/icon.svg', '.github/actions/program/**') }}" }
@@ -186,8 +217,14 @@ jobs:
       contents: write
     concurrency: ready
     steps:
+      - uses: actions/checkout@v5
+        with: { persist-credentials: false }
       - uses: actions/download-artifact@v5
         with: { name: release, path: page }
+      - name: It is what was released
+        env:
+          SUM: ${{ needs.release.outputs.sum }}
+        run: '[ "$(sh .github/sum.sh page)" = "$SUM" ]'
       - working-directory: page
         env:
           TOKEN: ${{ github.token }}

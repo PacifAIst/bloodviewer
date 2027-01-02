@@ -7,9 +7,9 @@ Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
 public static class Scale {
-  [StructLayout(LayoutKind.Sequential)] struct Header { public int type; public int size; public long adapter; public uint id; }
-  [StructLayout(LayoutKind.Sequential)] struct Known { public Header h; public int smallest, now, largest; }
-  [StructLayout(LayoutKind.Sequential)] struct Wanted { public Header h; public int step; }
+  [StructLayout(LayoutKind.Sequential, Pack = 4)] struct Header { public int type; public int size; public long adapter; public uint id; }
+  [StructLayout(LayoutKind.Sequential, Pack = 4)] struct Known { public Header h; public int smallest, now, largest; }
+  [StructLayout(LayoutKind.Sequential, Pack = 4)] struct Wanted { public Header h; public int step; }
   [DllImport("user32.dll")] static extern int GetDisplayConfigBufferSizes(uint flags, out uint paths, out uint modes);
   [DllImport("user32.dll")] static extern int QueryDisplayConfig(uint flags, ref uint paths, byte[] p, ref uint modes, byte[] m, IntPtr z);
   [DllImport("user32.dll")] static extern int DisplayConfigGetDeviceInfo(ref Known k);

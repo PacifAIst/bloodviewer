@@ -15,6 +15,10 @@ jobs:
   windows:
     runs-on: windows-2025
     timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
     defaults:
       run:
         shell: pwsh
@@ -34,7 +38,7 @@ jobs:
       - name: Use the mouse and the keyboard
         working-directory: connector/test
         run: |
-          npm install --no-save --no-package-lock --ignore-scripts puppeteer-core@24
+          npm ci --ignore-scripts
           & "C:\Program Files\Git\usr\bin\openssl.exe" req -x509 -newkey rsa:2048 -nodes -keyout key.pem -out cert.pem -days 2 -subj "/CN=test"
           node proof.mjs "$env:RUNNER_TEMP\bloodviewer.exe" cert.pem key.pem
 
@@ -47,6 +51,13 @@ jobs:
 
       - name: Install the package for the Store, open it, remove it
         run: store/test.ps1 -Program "$env:RUNNER_TEMP\bloodviewer.exe"
+
+      # GitHub signs that this program was made here, and from which source. Anybody can check that:
+      #     gh attestation verify bloodviewer.exe --repo PacifAIst/bloodviewer
+      - if: github.event_name == 'push'
+        uses: actions/attest@v4
+        with:
+          subject-path: ${{ runner.temp }}/bloodviewer.exe
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -78,7 +89,7 @@ jobs:
         working-directory: connector/test
         run: |
           sudo apt-get install -y -q xvfb openbox xdotool x11-xkb-utils
-          npm install --no-save --no-package-lock --ignore-scripts puppeteer-core@24
+          npm ci --ignore-scripts
           openssl req -x509 -newkey rsa:2048 -nodes -keyout key.pem -out cert.pem -days 2 -subj "/CN=test"
           export DISPLAY=:7
           Xvfb :7 -screen 0 1280x800x24 & sleep 1
@@ -113,7 +124,7 @@ jobs:
       - name: Use the mouse and the keyboard
         working-directory: connector/test
         run: |
-          npm install --no-save --no-package-lock --ignore-scripts puppeteer-core@24
+          npm ci --ignore-scripts
           openssl req -x509 -newkey rsa:2048 -nodes -keyout key.pem -out cert.pem -days 2 -subj "/CN=test"
           csrutil status || true
           node proof.mjs "$RUNNER_TEMP/BloodViewer.app/Contents/MacOS/bloodviewer" cert.pem key.pem

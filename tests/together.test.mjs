@@ -162,6 +162,8 @@ test("a helper with a phone opens Notepad on a Windows PC, and writes into it", 
   await other.waitForSelector("[data-when=off]:not([hidden])");
   await helper.click("#may-i");
   await other.waitForSelector("[data-when=asked]:not([hidden])");
+  // A "yes" that has just appeared doesn't work yet.
+  await other.waitForSelector("[data-when=asked] [data-do=allow]:enabled");
   await other.evaluate(() => document.querySelector("[data-when=asked] [data-do=allow]").click());
   await helper.waitForSelector("#watch[data-clicks]");
 

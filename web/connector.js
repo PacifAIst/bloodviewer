@@ -4,15 +4,23 @@
 // Person: the way to the small program on the same PC that moves the mouse. What both say to each other is in
 // connector/src/wire.blood. The program checks everything again: it is the one that has to be careful.
 
-const ADDRESS = "ws://127.0.0.1:47816/2";
+const ADDRESS = "ws://127.0.0.1:47816/3";
 const AGAIN_MS = 1_500;
+
+/** So many wishes at most are on the way to the program. All others wait here, where "Stop" throws them away at once. */
+const ON_THE_WAY = 32;
+/** Nobody is so many clicks and letters ahead. */
+const TOO_MANY = 20_000;
+/** Two looks at another screen are at least this far apart. */
+const NEXT_MS = 300;
 
 const HERE = 0;
 const MOVE = 1;
-const LET_GO = 6;
+/** Everything that waits doesn't count any more, and nothing stays pressed. */
+const FORGET = 7;
 
 /** What the program says, in the order of its numbers. */
-const NEWS = [null, "allowed", "resting", "free", "blocked", "asking", "never"];
+const NEWS = [null, "allowed", "resting", "free", "blocked", "asking", "never", "done", "old"];
 /** The systems, in the order of the program. The last one doesn't show us the hand of the person. */
 export const [WINDOWS, MAC, LINUX, LINUX_BLIND] = [0, 1, 2, 3];
 
@@ -26,9 +34,16 @@ export class Connector {
   #allowed = false;
   #screens = [];
   #screen = 0;
+  #changed = 0;
+  #listens = false;
+  /** The wishes that the program doesn't have yet, and how many it hasn't finished. */
+  #waiting = [];
+  #onTheWay = 0;
   system = WINDOWS;
+  /** Whether the program that was there speaks another version. It has left, and we look for a new one. */
+  old = false;
 
-  /** `tell` gets "found", "asking", "never", "allowed", "resting", "free", "blocked" and "gone". */
+  /** `tell` gets "found", "old", "asking", "never", "allowed", "resting", "free", "blocked" and "gone". */
   constructor(tell) {
     this.#tell = tell;
     this.#look();
@@ -47,19 +62,25 @@ export class Connector {
     let open = false;
     line.onopen = () => {
       open = true;
+      this.old = false;
       this.#tell("found");
     };
     line.onmessage = ({ data }) => this.#hear(new Uint8Array(data));
     line.onclose = () => {
       if (this.#line !== line) return;
       this.#line = null;
-      if (open) return this.#tell("gone");
+      if (open && !this.old) return this.#tell("gone");
       this.#timer = setTimeout(this.#look, AGAIN_MS);
     };
   };
 
   #hear(message) {
     const what = NEWS[message[0]];
+    if (what === "done") {
+      this.#onTheWay -= message[1];
+      return this.#pass();
+    }
+    if (what === "old") this.old = true;
     if (what !== "allowed") return what && this.#tell(what);
     this.#allowed = true;
     this.#screens = [];
@@ -98,7 +119,10 @@ export class Connector {
 
   /** The helper sees another screen than we thought. */
   next() {
-    this.letGo();
+    const now = performance.now();
+    if (this.#screens.length < 2 || now - this.#changed < NEXT_MS) return;
+    this.#changed = now;
+    this.#forget();
     this.#screen = (this.#screen + 1) % this.#screens.length;
   }
 
@@ -106,15 +130,30 @@ export class Connector {
     if (this.#line?.readyState === WebSocket.OPEN) this.#line.send(new Uint8Array(bytes));
   }
 
-  /** Passes on what the helper wants, if it has the form of something that our page sends. */
-  obey(wish) {
-    if (!this.#allowed || wish.length !== SIZES[wish[0]]) return;
-    if (wish[0] === MOVE) this.#send(MOVE, this.#screen, ...wish.subarray(1));
-    else this.#send(...wish);
+  /** Whether the helper's wishes count. "No" works at once: nothing that they wanted before it happens after it. */
+  set listens(yes) {
+    if (this.#listens && !yes) this.#forget();
+    this.#listens = yes && this.#allowed;
   }
 
-  letGo() {
-    if (this.#allowed) this.#send(LET_GO);
+  /** Takes what the helper wants, if it has the form of something that our page sends. */
+  obey(wish) {
+    if (!this.#listens || wish.length !== SIZES[wish[0]]) return;
+    const moves = wish[0] === MOVE;
+    // Of several places in a row, only the newest counts.
+    if (moves && this.#waiting.at(-1)?.[0] === MOVE) this.#waiting.pop();
+    this.#waiting.push(moves ? [MOVE, this.#screen, ...wish.subarray(1)] : wish);
+    if (this.#waiting.length > TOO_MANY) this.#forget();
+    this.#pass();
+  }
+
+  #pass() {
+    for (; this.#waiting.length && this.#onTheWay < ON_THE_WAY; this.#onTheWay++) this.#send(...this.#waiting.shift());
+  }
+
+  #forget() {
+    this.#waiting = [];
+    this.#send(FORGET);
   }
 
   /** Call this once a second. Without it, the program ends by itself. */

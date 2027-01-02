@@ -249,6 +249,12 @@ priv fn first_page(listener: std.os.Fd, mut poller: std.sys.Poller, mut crowd: V
                         let _ = try std.sys.Net.send(crowd[i].fd, "HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n")
                         dismiss(mut crowd, mut poller, i)
                     },
+                    .OtherVersion(reply) => {
+                        // The page explains it. We leave, so that the right program finds the door free.
+                        let _ = try std.sys.Net.send(crowd[i].fd, reply)
+                        let _ = try tell(crowd[i].fd, .Some(.Old))
+                        Person.end_now()
+                    },
                     .Ours(reply) => {
                         if (try std.sys.Net.send(crowd[i].fd, reply)).is_ok() {
                             let _ = try std.sys.Poll.deregister_fd(mut poller, crowd[i].fd.borrow())
@@ -273,7 +279,7 @@ priv fn listen_to(mut guest: Guest) -> Knock needs { std.sys.Net, Person } {
     if came == 0 { return .Stranger }
     let said = knock(guest.rx.view_of())
     // The page of somebody else who is logged in at this computer is no better than a stranger.
-    if said is .Ours(_) && !Person.is_mine(guest.fd.borrow().raw_fd()) { return .Stranger }
+    if (said is .Ours(_) || said is .OtherVersion(_)) && !Person.is_mine(guest.fd.borrow().raw_fd()) { return .Stranger }
     said
 }
 

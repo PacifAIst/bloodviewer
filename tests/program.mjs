@@ -6,10 +6,13 @@
 import { WebSocketServer } from "ws";
 
 const PORT = 47816;
-const NAMES = ["here", "move", "button", "wheel", "key", "letter", "let go"];
+const NAMES = ["here", "move", "button", "wheel", "key", "letter", "let go", "forget"];
 
-/** `system`: 0 Windows, 1 Mac, 2 Linux, 3 Linux that doesn't show the hand of the person. */
-export async function program({ screens = [[0, 1920, 1080]], system = 0 } = {}) {
+/**
+ * `system`: 0 Windows, 1 Mac, 2 Linux, 3 Linux that doesn't show the hand of the person. `pause`: how many milliseconds it
+ * needs for a wish. `old`: it speaks another version.
+ */
+export async function program({ screens = [[0, 1920, 1080]], system = 0, pause = 0, old = false } = {}) {
   const server = new WebSocketServer({ host: "127.0.0.1", port: PORT });
   await new Promise((resolve, reject) => server.once("listening", resolve).once("error", reject));
   let page = null;
@@ -18,10 +21,22 @@ export async function program({ screens = [[0, 1920, 1080]], system = 0 } = {}) 
     /** Everything but the signs of life, as `["button", 0, 1]`. */
     heard: [],
     alive: 0,
+    /** How many wishes it has that aren't done, and the most that it ever had. */
+    waiting: 0,
+    most: 0,
     met: new Promise((resolve) =>
-      server.on("connection", (socket, { headers }) => {
+      server.on("connection", (socket, { headers, url }) => {
         page = socket;
         it.origin = headers.origin;
+        it.address = url;
+        const done = (count) => {
+          it.waiting -= count;
+          for (; count > 0; count -= 200) socket.send(Buffer.from([7, Math.min(count, 200)]));
+        };
+        if (old) {
+          socket.send(Buffer.from([8]), () => socket.terminate());
+          return resolve();
+        }
         socket.on("message", (data) => {
           const [kind] = data;
           if (kind === 0) return it.alive++;
@@ -32,10 +47,18 @@ export async function program({ screens = [[0, 1920, 1080]], system = 0 } = {}) 
             4: () => [data[1], data[2]],
             5: () => [String.fromCodePoint(data.readUInt32LE(1))],
             6: () => [],
+            7: () => [],
           }[kind];
           it.heard.push([NAMES[kind], ...read()]);
+          if (kind === 7) return done(it.waiting);
+          it.most = Math.max(it.most, (it.waiting += 1));
+          if (!pause) done(1);
         });
-        socket.on("close", () => (it.gone = true));
+        const work = setInterval(() => pause && it.waiting && done(1), pause || 1_000);
+        socket.on("close", () => {
+          clearInterval(work);
+          it.gone = true;
+        });
         resolve();
       }),
     ),

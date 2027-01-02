@@ -33,6 +33,8 @@ pub enum News {
     Asking,
     /// This computer doesn't let us.
     Never,
+    /// The page speaks another version, so it can't use us.
+    Old,
 }
 
 /// A place that we have asked for, and when.

@@ -1,0 +1,10 @@
+{
+  "name": "bloodviewer-connector-tests",
+  "private": true,
+  "author": "Manuel Herrador Muñoz",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "dependencies": {
+    "puppeteer-core": "^26"
+  }
+}

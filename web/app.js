@@ -43,6 +43,8 @@ const OTHER_SCREEN = 12;
 
 /** How long a tip stays on top of the other screen. */
 const TIP_MS = 8_000;
+/** How long a new "yes" doesn't work yet. */
+const SURE_MS = 1_000;
 
 /** Where the link waits in case somebody loads the page again. Gone as soon as there are keys. */
 const PLACE = "link";
@@ -81,6 +83,11 @@ let connector = null;
 let control = null;
 /** Person: how often they have said no. After the second time, the helper can't ask any more. */
 let refusals = 0;
+/** Person: what the buttons for clicking show, and when a "yes" among them begins to work. */
+let shown = "";
+let sure = 0;
+/** Person: they have just pressed something that ends the clicks. */
+let enough = false;
 let resting = false;
 let tip = null;
 /** The small window that stays on top of everything, while there is one. */
@@ -428,8 +435,7 @@ async function fromKeys(what, news) {
       else if (trusted) heardFromHelper(news.message[0]);
       break;
     case "control":
-      // What comes at once after a break is old. Nobody wants those clicks any more.
-      if (trusted && !link.helper && clicks === "on" && lost === null) connector.obey(news.wish);
+      if (!link?.helper) connector?.obey(news.wish);
       break;
     case "refused":
       return over({ keys: "keys", code: "code", link: "used" }[news.why]);
@@ -523,7 +529,7 @@ async function pause(hide) {
   if (!trusted || !call || link.helper || paused === hide) return;
   paused = hide;
   keys.hide(hide);
-  if (hide) connector?.letGo();
+  listen();
   drawPaused();
   await call.show(hide ? null : screen);
   tellThem(hide ? PAUSED : BACK);
@@ -545,6 +551,7 @@ function drawPaused() {
   const words = on ? hand : "They can only look. They can’t click or type.";
   say("sharing-words", paused ? "Your helper sees nothing now. Press “Go on” to show your screen again." : words);
   for (const part of document.querySelectorAll("#clicks > *")) part.hidden = !part.dataset.when.split(" ").includes(clicks);
+  if (shown !== clicks) waitForSure();
   for (const place of [document, small?.document]) {
     for (const word of place?.querySelectorAll(".pause-word") ?? []) put(word, paused ? "Go on" : "Pause");
   }
@@ -558,6 +565,36 @@ function drawPaused() {
 
 // ---- Clicking and typing ----------------------------------------------------------------------------
 
+/** Person: whether the wishes of the helper count. Has to be called after every change of these. */
+function listen() {
+  // What comes at once after a break is old. Nobody wants those clicks any more.
+  if (connector) connector.listens = !enough && trusted && clicks === "on" && !paused && lost === null;
+}
+
+/** Person: from this very click on, nothing of the helper counts. The rest of the work waits for its turn. */
+function atOnce(work) {
+  enough = true;
+  listen();
+  tell(async () => {
+    enough = false;
+    await work();
+    listen();
+  });
+}
+
+/**
+ * Person: a "yes" that has just appeared doesn't work for a moment. The helper sees the person's mouse, and could put it
+ * under a click that was meant for something else.
+ */
+function waitForSure() {
+  shown = clicks;
+  const all = document.querySelectorAll("#clicks [data-do=allow]");
+  const enable = (on) => all.forEach((button) => (button.disabled = !on));
+  enable(false);
+  clearTimeout(sure);
+  sure = setTimeout(enable, SURE_MS, true);
+}
+
 /** Person: what the helper's page says. */
 function heardFromHelper(what) {
   if (what === MAY_I && clicks === "off") {
@@ -565,7 +602,7 @@ function heardFromHelper(what) {
     clicks = "asked";
     drawPaused();
   }
-  if (what === ENOUGH && clicks !== "off") {
+  if (what === ENOUGH && clicks === "on") {
     clicksOff();
     drawPaused();
   }
@@ -591,6 +628,10 @@ function fromConnector(what) {
     case "found":
       clicks = "found";
       return say("clicks-status", "The program is open. Press “Yes” in its window.");
+    case "old":
+      clicks = "looking";
+      $("get-others").open = true;
+      return sayLooking();
     case "asking":
       clicks = "found";
       return say("clicks-status", "Your Mac asks once. Switch on BloodViewer under “Accessibility”, and it goes on by itself.");
@@ -614,10 +655,18 @@ function fromConnector(what) {
   }
 }
 
+/** Person: why the program isn't there yet. */
+async function sayLooking() {
+  const blocked = "Your browser doesn’t let this page reach the program. Press the symbol next to the address, and allow it there.";
+  const old = "Your BloodViewer program is too old for this page. Get the new one, and open it.";
+  if (connector?.old) return say("clicks-status", old);
+  say("clicks-status", (await permission()) === "denied" ? blocked : "Looking for the program…");
+}
+
 /** Person: from now on, the helper can click. */
 function beginClicks() {
   clicks = "on";
-  if (paused) connector.letGo();
+  listen();
   tellThem(CLICK, connector.screens, connector.system);
   // The hand that has just pressed "Yes" may still be moving.
   if (resting) tellThem(RESTING);
@@ -644,8 +693,8 @@ function refuseClicks(why = 0) {
 /** Both: nobody clicks any more. A program that was let in stays until the session ends, so that it's one click again. */
 function clicksOff() {
   clicks = "off";
-  if (connector?.allowed) connector.letGo();
-  else leaveProgram();
+  listen();
+  if (!connector?.allowed) leaveProgram();
   stopClicks();
   delete document.body.dataset.clicks;
 }
@@ -758,8 +807,9 @@ function closeSmall() {
 
 /** The button for both: from the page it also brings the small window back. */
 async function pauseOrGoOn() {
-  if (paused) await openSmall();
-  tell(() => pause(!paused));
+  if (!paused) return atOnce(() => pause(true));
+  await openSmall();
+  tell(() => pause(false));
 }
 
 function watch() {
@@ -818,20 +868,19 @@ async function second() {
   }
   if (connector) {
     connector.tick();
-    if (clicks === "looking") {
-      const blocked = "Your browser doesn’t let this page reach the program. Press the symbol next to the address, and allow it there.";
-      say("clicks-status", (await permission()) === "denied" ? blocked : "Looking for the program…");
-    }
+    if (clicks === "looking") await sayLooking();
   }
   if (!call || !hasKey) return;
   const { silent, relayed, size, speed } = await call.look();
   if (connecting !== null) return;
-  if (silent < SILENCE_MS) lost = null;
-  else if (lost === null) {
+  if (silent < SILENCE_MS) {
+    lost = null;
+    listen();
+  } else if (lost === null) {
     // The connection to the room is probably gone too. As soon as a new one stands, the room says that both are
     // here, and that starts the search.
     lost = asked = now;
-    connector?.letGo();
+    listen();
     control?.letGo();
     enter();
   } else if (now - lost > LOST_MS) return over("lost");
@@ -977,7 +1026,7 @@ const ACTIONS = {
   zoom: () => zoom(),
   full,
   allow: () => tell(allowClicks),
-  refuse: () => tell(() => refuseClicks()),
+  refuse: () => atOnce(() => refuseClicks()),
   "copy-command": async () => {
     await navigator.clipboard.writeText($("command").textContent);
     say("command-word", "Copied");
@@ -987,7 +1036,10 @@ const ACTIONS = {
   "other-screen": () => tellThem(OTHER_SCREEN),
   keyboard: () => control?.keyboard(),
   front: () => window.focus(),
-  stop: () => tell(() => over("stopped")),
+  stop: () => {
+    for (const track of [screen, microphone]) track?.stop();
+    atOnce(() => over("stopped"));
+  },
   home: () => tell(() => (leave(), go("home"))),
   settings: () => {
     connection.toForm(settings);

@@ -31,6 +31,9 @@ function unpack(message) {
   return parts;
 }
 
+/** The only script that this page ever starts by itself, and the only one that _headers lets it. */
+const own = globalThis.trustedTypes?.createPolicy("keys", { createScriptURL: () => "worker.js" });
+
 const number = (bytes) => new DataView(bytes.buffer, bytes.byteOffset, 4).getUint32(0, true);
 const four = (value) => new Uint8Array(new Uint32Array([value]).buffer);
 
@@ -53,7 +56,7 @@ const REPORTS = [
 ];
 
 export class Keys {
-  #worker = new Worker("worker.js", { type: "module" });
+  #worker = new Worker(own?.createScriptURL("") ?? "worker.js", { type: "module" });
 
   /** `tell` gets every report. The first one is "ready". Nothing may be asked before. */
   constructor(tell) {

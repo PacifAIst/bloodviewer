@@ -52,11 +52,11 @@ async function session(more) {
 }
 
 /** And may click there, too. */
-async function clicking({ screens, its, ...more } = {}) {
+async function clicking({ screens, its, pause, ...more } = {}) {
   const both = await session(more);
   await both.helper.click("#may-i");
   await both.other.click("[data-when=asked] [data-do=allow]");
-  app = await program({ screens, system: its });
+  app = await program({ screens, system: its, pause });
   await app.met;
   await both.other.waitForFunction(() => /Press “Yes”/.test(document.querySelector("#clicks-status").textContent));
   app.yes();
@@ -370,7 +370,7 @@ test("pausing stops the clicks, too", async () => {
   const { helper, other } = await clicking();
   await other.click("section:not([hidden]) [data-do=pause]");
   await helper.waitForSelector("#watch[data-paused]");
-  await eventually(() => app.of("let go").length > 0, "all keys are up");
+  await eventually(() => app.of("forget").length === 1, "nothing waits, and all keys are up");
   app.forget();
   await helper.mouse.click(400, 300);
   await helper.keyboard.type("x");
@@ -388,7 +388,7 @@ test("both can end the clicks, and then it's one yes again", async () => {
   const { helper, other } = await clicking();
   const nothing = async () => {
     await helper.waitForSelector("#watch:not([data-clicks])");
-    await eventually(() => app.of("let go").length > 0, "all keys are up");
+    await eventually(() => app.of("forget").length === 1, "nothing waits, and all keys are up");
     app.forget();
     await helper.mouse.click(400, 300);
     await helper.waitForTimeout(300);
@@ -583,37 +583,198 @@ test("where there is no program yet, nobody is asked", async () => {
   assert.equal(await other.isVisible("#clicks"), false);
 });
 
-test("a changed page of the helper can't click before the yes, nor send nonsense after it", async () => {
-  const helper = await open(undefined, {
-    before: [
-      spy,
-      () => {
-        const Real = window.Worker;
-        window.Worker = class extends Real {
-          constructor(...words) {
-            super(...words);
-            window.keys = this;
-          }
-        };
-      },
-    ],
-  });
-  await until(helper, "home");
-  const { person: other } = await share(helper, (link) => open(link, { before: windows }));
-  // Straight to the part that holds the keys, past everything that the page would ask first.
-  const wish = (...bytes) => helper.evaluate((bytes) => window.keys.postMessage(new Uint8Array([12, bytes.length, 0, 0, 0, ...bytes])), bytes);
-  await wish(2, 0, 1);
+// ---- A helper who has changed the page ----
+
+/** Gives the test the part that holds the keys, past everything that the page would ask first. */
+const changed = [
+  spy,
+  () => {
+    const Real = window.Worker;
+    window.Worker = class extends Real {
+      constructor(...words) {
+        super(...words);
+        window.keys = this;
+      }
+    };
+  },
+];
+const order = (helper, kind, bytes) =>
+  helper.evaluate(([kind, bytes]) => window.keys.postMessage(new Uint8Array([kind, bytes.length, 0, 0, 0, ...bytes])), [kind, bytes]);
+const wish = (helper, ...bytes) => order(helper, 12, bytes);
+const say = (helper, ...bytes) => order(helper, 8, bytes);
+const [MAY_I, ENOUGH, OTHER_SCREEN] = [10, 11, 12];
+
+test("a changed page can't click before the yes, nor send nonsense after it", async () => {
+  const { helper, other } = await session({ before: changed });
+  await wish(helper, 2, 0, 1);
   await other.click("[data-when=off]");
   app = await program();
   await app.met;
-  await wish(2, 0, 1);
+  await wish(helper, 2, 0, 1);
   await other.waitForTimeout(500);
   assert.deepEqual(app.heard, [], "before the yes");
   app.yes();
   await helper.waitForSelector("#watch[data-clicks]");
   app.forget();
-  for (const nonsense of [[0], [2, 0], [2, 0, 1, 1], [7, 1], [99], [1, 0, 0, 0, 0, 0]]) await wish(...nonsense);
-  await wish(2, 0, 1);
+  for (const nonsense of [[0], [2, 0], [2, 0, 1, 1], [7], [7, 1], [99], [1, 0, 0, 0, 0, 0]]) await wish(helper, ...nonsense);
+  await wish(helper, 2, 0, 1);
   await heard(["button", 0, 1]);
   assert.equal(app.heard.length, 1);
+});
+
+for (const [name, button, over] of [
+  ["Stop", "section:not([hidden]) [data-do=stop]", () => app.gone],
+  ["Pause", "section:not([hidden]) [data-do=pause]", () => app.of("forget").length],
+  ["Only let them look", "[data-when=on]", () => app.of("forget").length],
+]) {
+  test(`however many clicks and letters a changed page sends, "${name}" comes before all of them`, async () => {
+    // A program that does a hundred things a second, and a helper who wants ten thousand.
+    const { helper, other } = await clicking({ before: changed, pause: 10 });
+    await helper.evaluate(() => {
+      const more = () => {
+        for (let i = 0; i < 100; i++) window.keys.postMessage(new Uint8Array([12, 5, 0, 0, 0, 5, 0x41 + (i % 26), 0, 0, 0]));
+      };
+      window.flood = setInterval(more, 10);
+    });
+    await eventually(() => app.heard.length > 100, "the flood");
+    const before = Date.now();
+    await other.evaluate((button) => document.querySelector(button).click(), button);
+    await eventually(over, "the end");
+    const took = Date.now() - before;
+    assert.ok(took < 1_000, `it took ${took} ms`);
+    assert.ok(app.most <= 32, `never more than 32 wishes are on the way, and not ${app.most}`);
+    const end = app.heard.length;
+    await other.waitForTimeout(700);
+    assert.equal(app.heard.length, end, "nothing comes after that");
+    if (name !== "Stop") assert.deepEqual(app.heard.at(-1), ["forget"]);
+    await helper.evaluate(() => clearInterval(window.flood));
+  });
+}
+
+test("after a flood and a pause, clicks arrive again", async () => {
+  const { helper, other } = await clicking({ before: changed, pause: 3 });
+  for (let i = 0; i < 300; i++) await wish(helper, 5, 0x41, 0, 0, 0);
+  await other.click("section:not([hidden]) [data-do=pause]");
+  await helper.waitForSelector("#watch[data-paused]");
+  await other.click("section:not([hidden]) [data-do=pause]");
+  await helper.waitForSelector("#watch:not([data-paused])");
+  await flowing(helper);
+  app.forget();
+  for (let i = 0; i < 100; i++) await wish(helper, 5, 0x42, 0, 0, 0);
+  await eventually(() => app.text() === "B".repeat(100), "all of them, and none from before");
+});
+
+test("nobody can put a \"yes\" under a click that was meant for something else", async () => {
+  const { helper, other } = await session({ before: changed });
+  // The question appears at the moment of a click.
+  await say(helper, MAY_I);
+  await other.waitForSelector("[data-when=asked]:not([hidden])");
+  const press = (button) => other.evaluate((button) => document.querySelector(button).click(), button);
+  await press("[data-when=asked] [data-do=allow]");
+  await other.waitForTimeout(300);
+  assert.equal(await other.isVisible("[data-when=asked]"), true, "the first moment doesn't count");
+  await other.click("[data-when=asked] [data-do=allow]");
+  app = await program();
+  await app.met;
+  app.yes();
+  await helper.waitForSelector("#watch[data-clicks]");
+
+  // The person wants to press "Only let them look". Just before that, the helper gives it back, and "Let them" is there.
+  await say(helper, ENOUGH);
+  await other.waitForSelector("[data-when=off]:not([hidden])");
+  await press("[data-when=off]");
+  await other.waitForTimeout(300);
+  assert.equal(await title(other), "Your helper sees your screen");
+  app.forget();
+  await wish(helper, 2, 0, 1);
+  await other.waitForTimeout(300);
+  assert.deepEqual(app.of("button"), []);
+  await other.click("[data-when=off]");
+  await other.waitForFunction(() => /can click and type/.test(document.querySelector("#sharing-title").textContent));
+});
+
+test("a question can't be taken back and asked again and again", async () => {
+  const { helper, other } = await session({ before: changed });
+  for (let times = 0; times < 20; times++) {
+    await say(helper, MAY_I);
+    await say(helper, ENOUGH);
+  }
+  await other.waitForTimeout(500);
+  assert.equal(await other.isVisible("[data-when=asked]"), true, "it waits for its answer");
+  for (let times = 0; times < 2; times++) {
+    await other.click("[data-when=asked] [data-do=refuse]");
+    await say(helper, MAY_I);
+  }
+  await other.waitForTimeout(500);
+  assert.equal(await other.isVisible("[data-when=asked]"), false, "two answers are enough");
+});
+
+test("a changed page can't play with the screens", async () => {
+  const { helper, other } = await clicking({ before: changed, screens: [[0, 1920, 1080], [1, 1920, 1080]] });
+  for (let times = 0; times < 200; times++) await say(helper, OTHER_SCREEN);
+  await wish(helper, 1, 0, 0, 0, 0);
+  await eventually(() => app.of("move").length === 1, "a movement");
+  assert.ok(app.of("forget").length < 20, `${app.of("forget").length} changes`);
+  assert.equal(await title(other), "Your helper can click and type");
+});
+
+test("a program of another version is explained, and the right one is found", async () => {
+  const { helper, other } = await session();
+  app = await program({ old: true });
+  await other.click("[data-when=off]");
+  await app.met;
+  assert.equal(app.address, "/3");
+  await other.waitForFunction(() => /too old for this page/.test(document.querySelector("#clicks-status").textContent));
+  await app.stop();
+  await other.waitForTimeout(1_500);
+  assert.match(await other.textContent("#clicks-status"), /too old for this page/, "until there is another one");
+  app = await program();
+  await app.met;
+  app.yes();
+  await helper.waitForSelector("#watch[data-clicks]");
+});
+
+test("whatever a changed page sends, nothing is clicked without a yes, and \"Stop\" works", async () => {
+  const { helper, other } = await session({ before: changed });
+  app = await program();
+  // Everything that the keys of a helper would seal: messages, wishes, connection details and addresses, for ten seconds.
+  const count = await helper.evaluate(async () => {
+    const random = (most) => Math.floor(Math.random() * most);
+    const bytes = (most) => crypto.getRandomValues(new Uint8Array(random(most)));
+    const order = (kind, ...parts) => {
+      const all = [Uint8Array.of(kind)];
+      for (const part of parts) all.push(new Uint8Array(new Uint32Array([part.length]).buffer), part);
+      window.keys.postMessage(new Uint8Array(all.flatMap((part) => [...part])));
+    };
+    const text = (words) => new TextEncoder().encode(words);
+    const own = window.seen.calls.at(-1).localDescription.sdp.split("\r\n");
+    /** The details of this connection after an accident. */
+    const details = () => {
+      const lines = [...own];
+      for (let i = 0; i <= random(3); i++) {
+        const at = random(lines.length);
+        [() => lines.splice(at, 1), () => lines.splice(at, 0, lines[random(lines.length)]), () => (lines[at] = lines[at].slice(0, random(40))), () => (lines[at] += " 99999")][random(4)]();
+      }
+      return random(5) ? lines.join("\r\n") : String.fromCharCode(...bytes(300));
+    };
+    const address = () => JSON.stringify([null, 7, { candidate: "x" }, { candidate: `candidate:1 1 udp 1 ${random(256)}.1.1.1 9 typ host`, sdpMLineIndex: random(5), sdpMid: "9" }][random(4)]);
+    let count = 0;
+    for (const end = performance.now() + 10_000; performance.now() < end; count++) {
+      const what = random(100);
+      if (what < 45) order(8, Uint8Array.of(random(16), ...bytes(6)));
+      else if (what < 90) order(12, Uint8Array.of(random(9), ...bytes(8)));
+      else if (what < 94) order(3, new Uint8Array(new Uint32Array([random(4)]).buffer), text(details()));
+      else if (what < 99) order(4, text(random(3) ? address() : String(bytes(50))));
+      else order(5);
+      if (count % 20 === 0) await new Promise((done) => setTimeout(done, 1));
+    }
+    return count;
+  });
+  assert.ok(count > 2_000, `${count} messages`);
+  assert.equal(app.address, undefined, "nobody has looked for the program");
+  assert.equal(await stage(other), "sharing");
+  await other.evaluate(() => document.querySelector("section:not([hidden]) [data-do=stop]").click());
+  await until(other, "over");
+  assert.ok(await other.evaluate(() => window.seen.screens.every((track) => track.readyState === "ended")), "nothing is shared any more");
+  assert.deepEqual(app.heard, []);
 });

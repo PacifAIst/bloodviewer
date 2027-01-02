@@ -277,6 +277,10 @@ const WORDS = {
     "如果浏览器询问是否访问其他程序，请按“允许”。只在第一次询问。",
   ],
   "Looking for the program…": ["Buscando el programa…", "正在寻找程序…"],
+  "Your BloodViewer program is too old for this page. Get the new one, and open it.": [
+    "Tu programa BloodViewer es demasiado antiguo para esta página. Consigue el nuevo y ábrelo.",
+    "你的 BloodViewer 程序太旧，无法与此页面配合。请获取新版本并打开。",
+  ],
   "The program is open. Press “Yes” in its window.": ["El programa está abierto. Pulsa «Sí» en su ventana.", "程序已打开。请在它的窗口中按“是”。"],
   "Your browser doesn’t let this page reach the program. Press the symbol next to the address, and allow it there.": [
     "Tu navegador no deja que esta página llegue al programa. Pulsa el símbolo que hay junto a la dirección y permítelo ahí.",

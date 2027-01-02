@@ -109,7 +109,7 @@ function flood(page, wish) {
 /* ---- 1. The door ---- */
 
 const ODD = ["", " ", "\t", "\0", "\r", "\n", ":", "é", "\xff\xfe", "https://bloodviewer.com.evil.example", "https://bloodviewer.com:443", "https://bloodviewer.com/", "https://BloodViewer.com", "http://bloodviewer.com", "null", "https://bloodviewer.com https://evil.example", "https://bloodviewer.com, https://evil.example", `localhost:${PORT}`, "127.0.0.1", `127.1:${PORT}`, "x".repeat(3000), "%0d%0a", "websocket, h2c", "keep-alive, Upgrade", "UPGRADE", "AAAAAAAAAAAAAAAAAAAAAA==", "AAAAAAAAAAAAAAAAAAAAAB==", "=".repeat(24), "a".repeat(25), "13 ", "013", "13, 8"];
-const LINES = ["GET /3 HTTP/1.0", "GET /2 HTTP/1.1", "POST /3 HTTP/1.1", "GET /3/ HTTP/1.1", "GET /3?x HTTP/1.1", "GET  /3 HTTP/1.1", "GET /3 HTTP/1.1 ", "get /3 http/1.1", `GET http://127.0.0.1:${PORT}/3 HTTP/1.1`, "PRI * HTTP/2.0"];
+const LINES = ["GET /3 HTTP/1.0", "GET / HTTP/1.1", "POST /3 HTTP/1.1", "GET /3/ HTTP/1.1", "GET /3?x HTTP/1.1", "GET  /3 HTTP/1.1", "GET /3 HTTP/1.1 ", "get /3 http/1.1", `GET http://127.0.0.1:${PORT}/3 HTTP/1.1`, "PRI * HTTP/2.0"];
 
 /** The request of our page after an accident. */
 function damaged() {
@@ -162,7 +162,8 @@ async function theDoor() {
     const app = start();
     await sleep(300);
     const all = Array.from({ length: 60 }, damaged);
-    const strangers = all.filter((raw) => !mayEnter(raw));
+    // A page of another version is a case of its own, below.
+    const strangers = all.filter((raw) => !mayEnter(raw) && !(raw[5] > 0x2f && raw[5] < 0x3a && raw[5] !== 0x33));
     const answers = await Promise.all(strangers.map((raw) => knock(raw, random(10) ? {} : { pieces: 1 + random(200) })));
     answers.forEach((answer, i) => { if (welcome(answer)) complain(answer, strangers[i]); answer.socket?.destroy(); });
     tried += strangers.length;
@@ -199,6 +200,13 @@ async function theDoor() {
   must(both.filter(welcome).length === 1, "Of four pages at the same moment, exactly one gets in");
   for (const { socket } of both) socket?.destroy();
   must((await within(app.ended, 5000)) === 0, "And it ends with that one");
+
+  // A page that has become newer than the program. It hears why it can't come in, and the program makes room for the right one.
+  const older = start();
+  await sleep(300);
+  const { line, rest, socket } = await knock(Buffer.from(REQUEST.replace("/3", "/4")));
+  const said = rest?.length ? rest : await within(new Promise((done) => socket?.once("data", done)), 2000);
+  must(welcome({ line }) && Buffer.from([0x82, 1, 8]).equals(Buffer.from(said)) && (await within(older.ended, 2000)) === 0, "A page of another version hears that it is one, and the program ends");
 
   // Somebody else who is logged in at this computer, too.
   if (process.platform !== "win32") {
@@ -336,6 +344,10 @@ async function scales() {
 
 async function inside() {
   if (process.platform !== "darwin") return;
+  const { stderr } = spawnSync("codesign", ["--display", "--verbose=2", exe], { encoding: "utf8" });
+  must(/flags=\S*runtime/.test(stderr), `The system is told to let no other code into ours: ${/flags=\S*/.exec(stderr)}`);
+  // The Macs of GitHub run without the protection of the system, so there is nothing to see there.
+  if (!/enabled/.test(execFileSync("csrutil", ["status"], { encoding: "utf8" }))) return say("This Mac doesn't protect programs, so that can't be tried here");
   const folder = mkdtempSync(join(tmpdir(), "inside-"));
   const [code, library, victim, mark] = ["code.c", "code.dylib", "victim", "was here"].map((name) => join(folder, name));
   writeFileSync(code, `#include <stdio.h>

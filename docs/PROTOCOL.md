@@ -200,9 +200,10 @@ two codes are then different, except for one try in a million. So everything dep
 - **Nobody can break off and start over.** Whoever has an ANSWER can already compute which code the person
   expects. If a broken PROOF only ended the round and not the session, someone in between would ask for another
   ANSWER, again and again, until the codes are the same.
-- **Nobody can come back too often.** One link sees 8 handshakes at most, also if they were broken off.
+- **Nobody can come back too often.** One link sees 8 handshakes at most on each side, also if they were broken off.
 
-That makes 8 in a million for the whole life of a link.
+So the most that someone in between can do is to keep one side waiting and to start over with the other one. That makes 8
+codes on each side, and 15 comparisons: **15 in a million** each time that somebody opens a link.
 
 - Spaces and dashes are ignored, and wide digits (`１２３`) count as digits.
 - Anything that isn't six digits is not a try.
