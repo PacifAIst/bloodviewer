@@ -178,7 +178,8 @@ jobs:
   # there, so no password of Cloudflare is needed here.
   ready:
     needs: [sessions, together, release, line]
-    if: ${{ !cancelled() && !failure() && github.repository == 'PacifAIst/bloodviewer' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    # A job that never got a computer is neither a success nor a failure, and mustn't pass for one.
+    if: ${{ !cancelled() && !failure() && needs.line.result != 'cancelled' && needs.together.result == 'success' && github.repository == 'PacifAIst/bloodviewer' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

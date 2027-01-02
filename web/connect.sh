@@ -75,7 +75,7 @@ on_linux() {
     *) stop "There is no program for this kind of computer. Your helper can still look." "No hay programa para este tipo de ordenador. Quien te ayuda puede seguir mirando." "没有适用于这种电脑的程序。帮助你的人仍然可以看。" ;;
   esac
   chmod 755 "$work/bloodviewer"
-  missing=$(ldd "$work/bloodviewer" 2>&1 | grep -E 'not found|[Nn]ot a|[Nn]o such' || true)
+  missing=$(LC_ALL=C ldd "$work/bloodviewer" 2>&1 | grep -E 'not found|[Nn]ot a|[Nn]o such' || true)
   [ -z "$missing" ] ||
     stop "Your Linux lacks something that the program needs:
 $missing" "A tu Linux le falta algo que el programa necesita:
