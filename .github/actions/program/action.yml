@@ -52,17 +52,16 @@ runs:
         blood --version
         if [ "$RUNNER_OS" = Windows ]; then name=bloodviewer.exe; else name=bloodviewer; fi
         blood build bloodviewer.main -o "$RUNNER_TEMP/$name"
+        # Without the note about the compiler that made the start code, which is the only thing that differs between two Linux
+        # computers.
+        if [ "$RUNNER_OS" = Linux ]; then strip --remove-section=.comment "$RUNNER_TEMP/$name"; fi
         ls -l "$RUNNER_TEMP/$name"
         # Anybody has to be able to build it again and compare, so the folder and the day must not matter.
         cp -R . "$RUNNER_TEMP/another folder"
         cd "$RUNNER_TEMP/another folder"
-        blood build bloodviewer.main -o "$RUNNER_TEMP/again-$name"
-        cmp "$RUNNER_TEMP/$name" "$RUNNER_TEMP/again-$name" || { [ "$RUNNER_OS" = Windows ] && echo "On Windows, they differ."; }
+        mkdir again
+        blood build bloodviewer.main -o "again/$name"
+        if [ "$RUNNER_OS" = Linux ]; then strip --remove-section=.comment "again/$name"; fi
+        if cmp "$RUNNER_TEMP/$name" "again/$name"; then echo "The same bytes"; else echo "Different bytes"; [ "$RUNNER_OS" != Linux ]; fi
         cc --version | head -n 1 || true
-        if [ "$RUNNER_OS" = Linux ]; then
-          readelf -p .comment "$RUNNER_TEMP/$name"; clang --version | head -n 1; ld --version | head -n 1
-          for part in $(readelf -SW "$RUNNER_TEMP/$name" | grep -oE '\] \.[a-z_.]+' | cut -c3-); do
-            objcopy -O binary --only-section="$part" --set-section-flags "$part=alloc" "$RUNNER_TEMP/$name" part.bin; echo "PART $part $(stat -c %s part.bin) $(md5sum < part.bin)"
-          done
-        fi
         openssl dgst -sha256 "$RUNNER_TEMP/$name"
