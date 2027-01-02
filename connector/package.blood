@@ -16,8 +16,18 @@ Package {
             "XInitThreads", "XOpenDisplay", "XCloseDisplay", "XDefaultRootWindow", "XSync", "XFlush", "XTestQueryExtension",
             "XTestFakeMotionEvent", "XTestFakeButtonEvent", "XTestFakeKeyEvent", "XQueryPointer", "XKeysymToKeycode",
             "XkbKeycodeToKeysym", "XkbGetState", "XDisplayKeycodes", "XChangeKeyboardMapping", "XRRGetMonitors",
-            "XRRFreeMonitors", "XDisplayWidth", "XDisplayHeight", "memcpy", "write", "_exit",
+            "XRRFreeMonitors", "XDisplayWidth", "XDisplayHeight", "memcpy", "usleep", "write", "_exit",
+            // macOS
+            "CGPreflightPostEventAccess", "CGRequestPostEventAccess", "CGGetActiveDisplayList", "CGDisplayBounds",
+            "CGEventCreate", "CGEventCreateMouseEvent", "CGEventCreateScrollWheelEvent2", "CGEventCreateKeyboardEvent",
+            "CGEventKeyboardSetUnicodeString", "CGEventGetLocation", "CGEventSetIntegerValueField", "CGEventGetFlags",
+            "CGEventSetFlags", "CGEventPost", "CFRelease", "CFStringCreateWithCString", "CFStringGetCString",
+            "CFDataCreate", "CFDataGetBytePtr", "CFPropertyListCreateWithData", "CFArrayGetCount",
+            "CFArrayGetValueAtIndex", "CFLocaleCopyPreferredLanguages", "CFUserNotificationCreate",
+            "CFUserNotificationReceiveResponse", "CFUserNotificationCancel", "LMGetKbdType", "UCKeyTranslate",
+            "TISCopyCurrentASCIICapableKeyboardLayoutInputSource", "TISGetInputSourceProperty",
         ]
+        macos: Link { frameworks: ["ApplicationServices", "Carbon", "CoreFoundation"] }
         linux: Link { libs: ["X11", "Xtst", "Xrandr"] }
         windows: Link {
             libs: ["user32"]

@@ -34,6 +34,8 @@ shareable extern service X11 {
 shareable extern service Libc {
     /// Reads what the X server has written into its own memory.
     fn copy(@ptr mut to: [u32], from: u64, size: u64) -> u64 = "memcpy";
+    /// In millionths of a second.
+    fn rest(time: u32) -> i32 = "usleep";
     /// For whoever has started us from a terminal.
     fn say(where: i32, text: [u8]) -> i64 = "write";
     fn exit(code: i32) = "_exit";
@@ -121,7 +123,9 @@ pub layer LinuxDesk: Desk needs { X11, Libc, std.sys.Env } {
     }
 
     fn key(code: u8, down: bool) {
-        let real = X11.code_of(display, symbol_of(code))
+        let found = X11.code_of(display, symbol_of(code))
+        // Russian and Greek keyboards may have no Latin letters. Ctrl+C is then at the same place as elsewhere.
+        let real: u8 = if found != 0 { found } else { place_of(code) }
         if real == 0 { return }
         let _ = X11.type_key(display, real.to_u32(), if down { 1 } else { 0 }, 0)
         let _ = X11.flush(display)
@@ -158,6 +162,8 @@ pub layer LinuxDesk: Desk needs { X11, Libc, std.sys.Env } {
         if fresh {
             let _ = X11.change_keys(display, at.to_i32(), 2, [symbol, symbol], 1)
             let _ = X11.sync(display, 0)
+            // Programs ask the X server about the new letter before they understand the key.
+            let _ = Libc.rest(30_000)
         }
         hit(display, at.to_u32(), false)
     }
@@ -228,6 +234,14 @@ priv fn has_two_sizes(code: u32) -> bool {
 /// X has names of its own for the first 256 characters and the euro. All others have their number in Unicode.
 pub fn symbol_of_letter(code: u32) -> u64 {
     if code < 0x100 || code == 0x20ac { code.to_u64() } else { 0x0100_0000 + code.to_u64() }
+}
+
+/// Where a letter is on most keyboards. 0 for everything else.
+pub fn place_of(code: u8) -> u8 {
+    for (row, first) in [("QWERTYUIOP", 24u8), ("ASDFGHJKL", 38u8), ("ZXCVBNM", 52u8)] {
+        for i in 0..row.len() { if row.byte(i) == code { return first + i.to_u8() } }
+    }
+    0
 }
 
 /// From the numbers of Windows to the names of X.

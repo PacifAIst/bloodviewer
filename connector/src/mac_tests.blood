@@ -1,0 +1,22 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
+/// The numbers of keys on a Mac. What they do there is tried in test/proof.mjs.
+namespace bloodviewer
+
+test "every key that we let in exists on a Mac" {
+    for code in 0u32..256u32 {
+        assert is_key(code.to_u8()) == key_of(code.to_u8(), []).is_some()
+    }
+}
+
+test "shortcuts follow the letters, not the places" {
+    // The A of a French keyboard is where others have the Q.
+    let french: Vec<u32> = [0x71, 0x73, 0x64]
+    assert key_of(0x51, french) == .Some(0)
+    assert key_of(0x53, french) == .Some(1)
+    assert key_of(0x43, french) == .Some(8)
+    assert key_of(0x41, []) == .Some(0)
+    assert flag_of(0x11) == 0x10_0000
+    assert flag_of(0x41) == 0
+}

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Copyright (C) 2026 Manuel Herrador Muñoz
+     SPDX-License-Identifier: AGPL-3.0-only -->
+<plist version="1.0">
+<dict>
+  <key>CFBundleIdentifier</key><string>com.bloodviewer.connector</string>
+  <key>CFBundleName</key><string>BloodViewer</string>
+  <key>CFBundleExecutable</key><string>bloodviewer</string>
+  <key>CFBundleIconFile</key><string>BloodViewer</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>{VERSION}</string>
+  <key>CFBundleVersion</key><string>{VERSION}</string>
+  <key>LSMinimumSystemVersion</key><string>{OLDEST}</string>
+  <!-- No place in the Dock: it has no window. -->
+  <key>LSUIElement</key><true/>
+  <key>NSHumanReadableCopyright</key><string>© 2026 Manuel Herrador Muñoz, AGPL-3.0</string>
+</dict>
+</plist>

@@ -29,7 +29,11 @@ pub fn main() -> u8 {
                 let tongue = own_tongue()
                 provide { X11, Libc, LinuxDesk, LinuxPerson(tongue) } { session() }
             },
-            _ => {},
+            .MacOs => {
+                let tongue = provide { CoreFoundation } { mac_tongue() }
+                provide { CoreGraphics, CoreFoundation, Carbon, MacLibc, MacDesk, MacPerson(tongue) } { session() }
+            },
+            .Wasm => {},
         }
     }
     0
