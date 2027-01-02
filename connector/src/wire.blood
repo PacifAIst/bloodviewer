@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Manuel Herrador Muñoz
 // SPDX-License-Identifier: AGPL-3.0-only
 
-/// What the page and the connector say to each other. Pure computation: no network, no Windows.
+/// What the page and the connector say to each other. Pure computation: no network, no mouse.
 namespace bloodviewer
 
 /// The connector listens here, on this PC only.
@@ -31,7 +31,7 @@ pub fn accept_key(key: str) -> Option<str> {
 /// everything before the empty line. Each header that matters has to be there exactly once.
 pub fn answer(head: str) -> Option<str> {
     let lines = head.split("\r\n")
-    if lines.len() < 2 || lines[0] != "GET /1 HTTP/1.1" { return .None }
+    if lines.len() < 2 || lines[0] != "GET /2 HTTP/1.1" { return .None }
     let hosts: u64 = 0
     let origins: u64 = 0
     let upgrades: u64 = 0
@@ -168,12 +168,13 @@ priv fn i16_at(body: [u8], at: u64) -> i16 {
     (if raw >= 0x8000 { raw - 0x1_0000 } else { raw }).to_i16()
 }
 
-/// Go ahead, and these are the screens: `[1]`, then `[number][width 2][height 2]` for each.
-pub fn welcome(screens: [Screen]) -> Vec<u8> {
-    let body: Vec<u8> = [1]
+/// Go ahead, and this is the computer: `[1][system]`, then `[number 4][width 2][height 2]` for each
+/// screen. The page calls the screens by their place in this list.
+pub fn welcome(system: System, screens: [Screen]) -> Vec<u8> {
+    let body: Vec<u8> = [1, match system { .Windows => 0u8, .Mac => 1u8, .Linux => 2u8, .LinuxBlind => 3u8 }]
     for s in screens {
-        if body.len() > 100 { break }
-        body.push(s.id)
+        if body.len() > 116 { break }
+        for shift in [0u32, 8u32, 16u32, 24u32] { body.push(((s.number >> shift) & 0xff).to_u8()) }
         for side in [s.width, s.height] {
             let short: u32 = if side > 65_535 { 65_535 } else { side }
             body.push((short & 0xff).to_u8())
@@ -184,7 +185,7 @@ pub fn welcome(screens: [Screen]) -> Vec<u8> {
 }
 
 pub fn news(what: News) -> Vec<u8> {
-    message([match what { .Resting => 2u8, .Free => 3u8, .Blocked => 4u8 }])
+    message([match what { .Resting => 2u8, .Free => 3u8, .Blocked => 4u8, .Asking => 5u8, .Never => 6u8 }])
 }
 
 /// A binary message in one piece. Programs don't mask what they send to a browser.

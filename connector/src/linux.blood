@@ -1,0 +1,272 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
+/// The only doors to Linux: the X server, which moves the pointer, and one function that ends us.
+///
+/// Newer desktops use Wayland instead, which has no such door for programs. But they bring XWayland, and since
+/// GNOME 45 and Plasma 6 that passes the same calls on, after the desktop itself has asked the person. What it
+/// doesn't tell us is where the pointer is, so there the hand of the person can't come first by itself.
+namespace bloodviewer
+
+shareable extern service X11 {
+    fn threads() -> i32 = "XInitThreads";
+    fn open(name: u64) -> u64 = "XOpenDisplay";
+    fn close(d: u64) -> i32 = "XCloseDisplay";
+    fn root(d: u64) -> u64 = "XDefaultRootWindow";
+    fn sync(d: u64, discard: i32) -> i32 = "XSync";
+    fn flush(d: u64) -> i32 = "XFlush";
+    fn has_test(d: u64, mut a: i32, mut b: i32, mut c: i32, mut e: i32) -> i32 = "XTestQueryExtension";
+    fn motion(d: u64, screen: i32, x: i32, y: i32, delay: u64) -> i32 = "XTestFakeMotionEvent";
+    fn press(d: u64, button: u32, down: i32, delay: u64) -> i32 = "XTestFakeButtonEvent";
+    fn type_key(d: u64, code: u32, down: i32, delay: u64) -> i32 = "XTestFakeKeyEvent";
+    fn pointer(d: u64, window: u64, mut root: u64, mut child: u64, mut x: i32, mut y: i32, mut wx: i32, mut wy: i32, mut mask: u32) -> i32 = "XQueryPointer";
+    fn code_of(d: u64, symbol: u64) -> u8 = "XKeysymToKeycode";
+    fn symbol_at(d: u64, code: u8, group: u32, level: u32) -> u64 = "XkbKeycodeToKeysym";
+    fn keyboard_state(d: u64, device: u32, @ptr mut state: [u8]) -> i32 = "XkbGetState";
+    fn codes(d: u64, mut first: i32, mut last: i32) -> i32 = "XDisplayKeycodes";
+    fn change_keys(d: u64, first: i32, each: i32, @ptr symbols: [u64], count: i32) -> i32 = "XChangeKeyboardMapping";
+    fn monitors(d: u64, window: u64, active: i32, mut count: i32) -> u64 = "XRRGetMonitors";
+    fn free_monitors(all: u64) = "XRRFreeMonitors";
+    fn width(d: u64, screen: i32) -> i32 = "XDisplayWidth";
+    fn height(d: u64, screen: i32) -> i32 = "XDisplayHeight";
+}
+
+shareable extern service Libc {
+    /// Reads what the X server has written into its own memory.
+    fn copy(@ptr mut to: [u32], from: u64, size: u64) -> u64 = "memcpy";
+    /// For whoever has started us from a terminal.
+    fn say(where: i32, text: [u8]) -> i64 = "write";
+    fn exit(code: i32) = "_exit";
+}
+
+/// A key that the keyboard of the person doesn't use. We give it a letter that the keyboard doesn't have.
+@derive(Copy)
+priv struct Spare { code: u8, symbol: u64 }
+
+priv struct Typist {
+    spares: Vec<Spare>
+    next: u64
+    /// Parts of a step of the wheel that were too small so far.
+    wheel_x: i32
+    wheel_y: i32
+}
+
+pub layer LinuxDesk: Desk needs { X11, Libc, std.sys.Env } {
+    let display: u64 = open_display()
+    let wayland: bool = is_wayland()
+    let typist: std.sync.Mutex<Typist> = new_typist(display, wayland)
+
+    fn system() -> System { if wayland { .LinuxBlind } else { .Linux } }
+
+    fn permit() -> Permit {
+        if display == 0 { return .Never }
+        let (a, b, c, e) = (0i32, 0i32, 0i32, 0i32)
+        if X11.has_test(display, mut a, mut b, mut c, mut e) == 0 { .Never } else { .Yes }
+    }
+
+    fn screens() -> Vec<Screen> {
+        let all: Vec<Screen> = []
+        let count: i32 = 0
+        let list = X11.monitors(display, X11.root(display), 1, mut count)
+        for i in 0..(if list == 0 || count < 0 { 0u64 } else { count.to_u64() }) {
+            // `XRRMonitorInfo`, 56 bytes: name (8), primary, automatic, outputs, then the four numbers.
+            let one: [u32; 14] = [0u32; 14]
+            let _ = Libc.copy(mut one, list + i * 56, 56)
+            all.push(Screen { number: one[0], left: signed(one[5]), top: signed(one[6]), width: one[7], height: one[8] })
+        }
+        if list != 0 { X11.free_monitors(list) }
+        if all.len() == 0 {
+            all.push(Screen {
+                number: 0, left: 0, top: 0, width: X11.width(display, 0).to_u32(), height: X11.height(display, 0).to_u32(),
+            })
+        }
+        all
+    }
+
+    fn place() -> Option<Point> {
+        if wayland { return .None }
+        let (root, child) = (0u64, 0u64)
+        let (x, y, wx, wy) = (0i32, 0i32, 0i32, 0i32)
+        let mask: u32 = 0
+        if X11.pointer(display, X11.root(display), mut root, mut child, mut x, mut y, mut wx, mut wy, mut mask) == 0 {
+            return .None
+        }
+        .Some(Point { x, y })
+    }
+
+    fn point_at(p: Point) {
+        let _ = X11.motion(display, -1, p.x, p.y, 0)
+        let _ = X11.flush(display)
+    }
+
+    fn button(which: u8, down: bool) {
+        let real: u32 = if which == 0 { 1 } else if which == 1 { 3 } else { 2 }
+        let _ = X11.press(display, real, if down { 1 } else { 0 }, 0)
+        let _ = X11.flush(display)
+    }
+
+    fn wheel(dx: i16, dy: i16) {
+        // Here, the wheel is four more buttons: up, down, left, right.
+        let (x, y) = typist.with(|mut t: Typist| -> (i32, i32) {
+            t.wheel_x += dx.to_i32()
+            t.wheel_y += dy.to_i32()
+            let steps = (t.wheel_x / 120, t.wheel_y / 120)
+            t.wheel_x = t.wheel_x % 120
+            t.wheel_y = t.wheel_y % 120
+            steps
+        })
+        turn(display, if y > 0 { 4 } else { 5 }, y)
+        turn(display, if x > 0 { 7 } else { 6 }, x)
+        let _ = X11.flush(display)
+    }
+
+    fn key(code: u8, down: bool) {
+        let real = X11.code_of(display, symbol_of(code))
+        if real == 0 { return }
+        let _ = X11.type_key(display, real.to_u32(), if down { 1 } else { 0 }, 0)
+        let _ = X11.flush(display)
+    }
+
+    fn letter(code: u32) {
+        let symbol = symbol_of_letter(code)
+        // XkbStateRec: the keyboard layout is byte 0, and byte 11 has Caps Lock as bit 1.
+        let state: [u8; 32] = [0u8; 32]
+        let _ = X11.keyboard_state(display, 0x100, mut state)
+        let group = state[0].to_u32()
+        let (first, last) = (0i32, 0i32)
+        let _ = X11.codes(display, mut first, mut last)
+        for at in first..last + 1 {
+            for level in 0u32..2u32 {
+                if X11.symbol_at(display, at.to_u8(), group, level) == symbol {
+                    let capitals = state[11] & 2 != 0 && has_two_sizes(code)
+                    hit(display, at.to_u32(), (level == 1) != capitals)
+                    return
+                }
+            }
+        }
+        // The keyboard doesn't have it, or only with other keys. So one of the unused keys gets it. They take turns:
+        // programs need a moment to hear about the change.
+        let spare = typist.with(|mut t: Typist| -> Option<(u8, bool)> {
+            if t.spares.len() == 0 { return .None }
+            for s in t.spares { if s.symbol == symbol { return .Some((s.code, false)) } }
+            let i = t.next % t.spares.len()
+            t.next += 1
+            t.spares[i].symbol = symbol
+            .Some((t.spares[i].code, true))
+        })
+        let .Some((at, fresh)) = spare else { return }
+        if fresh {
+            let _ = X11.change_keys(display, at.to_i32(), 2, [symbol, symbol], 1)
+            let _ = X11.sync(display, 0)
+        }
+        hit(display, at.to_u32(), false)
+    }
+
+    fn done() {
+        if display == 0 { return }
+        let used = typist.with(|mut t: Typist| -> Vec<u8> {
+            let all: Vec<u8> = []
+            for s in t.spares { if s.symbol != 0 { all.push(s.code) } }
+            t.spares.clear()
+            all
+        })
+        for code in used { let _ = X11.change_keys(display, code.to_i32(), 2, [0, 0], 1) }
+        let _ = X11.sync(display, 0)
+    }
+}
+
+priv fn is_wayland() -> bool needs { std.sys.Env } { std.os.env_bytes("WAYLAND_DISPLAY").is_some() }
+
+priv fn new_typist(display: u64, wayland: bool) -> std.sync.Mutex<Typist> needs { X11 } {
+    std.sync.Mutex.new<Typist>(Typist {
+        spares: if display == 0 || wayland { [] } else { spare_keys(display) }, next: 0, wheel_x: 0, wheel_y: 0,
+    })
+}
+
+/// Without a name, the library takes the display that the desktop has told us about.
+priv fn open_display() -> u64 needs { X11 } {
+    let _ = X11.threads()
+    X11.open(0)
+}
+
+priv fn turn(display: u64, button: u32, steps: i32) needs { X11 } {
+    for _i in 0..(if steps < 0 { -steps } else { steps }) {
+        let _ = X11.press(display, button, 1, 0)
+        let _ = X11.press(display, button, 0, 0)
+    }
+}
+
+/// Down and up, with or without Shift.
+priv fn hit(display: u64, code: u32, shift: bool) needs { X11 } {
+    let held = X11.code_of(display, 0xffe1).to_u32()
+    if shift { let _ = X11.type_key(display, held, 1, 0) }
+    let _ = X11.type_key(display, code, 1, 0)
+    let _ = X11.type_key(display, code, 0, 0)
+    if shift { let _ = X11.type_key(display, held, 0, 0) }
+    let _ = X11.flush(display)
+}
+
+/// At most 24 keys that have no meaning. A few are left for other programs that do the same.
+priv fn spare_keys(display: u64) -> Vec<Spare> needs { X11 } {
+    let found: Vec<Spare> = []
+    let (first, last) = (0i32, 0i32)
+    let _ = X11.codes(display, mut first, mut last)
+    for i in first..last + 1 {
+        let at = (last - (i - first)).to_u8()
+        let empty = true
+        for level in 0u32..4u32 { if X11.symbol_at(display, at, 0, level) != 0 { empty = false } }
+        if empty && found.len() < 24 { found.push(Spare { code: at, symbol: 0 }) }
+    }
+    found
+}
+
+/// Whether Caps Lock changes this letter.
+priv fn has_two_sizes(code: u32) -> bool {
+    (code >= 0x41 && code <= 0x5a) || (code >= 0x61 && code <= 0x7a) || (code >= 0xc0 && code != 0xd7 && code != 0xdf && code != 0xf7)
+}
+
+/// X has names of its own for the first 256 characters and the euro. All others have their number in Unicode.
+pub fn symbol_of_letter(code: u32) -> u64 {
+    if code < 0x100 || code == 0x20ac { code.to_u64() } else { 0x0100_0000 + code.to_u64() }
+}
+
+/// From the numbers of Windows to the names of X.
+pub fn symbol_of(code: u8) -> u64 {
+    // 0 to 9, and a to z
+    if code >= 0x30 && code <= 0x39 { return code.to_u64() }
+    if code >= 0x41 && code <= 0x5a { return code.to_u64() + 0x20 }
+    if code >= 0x70 && code <= 0x7b { return 0xffbe + (code - 0x70).to_u64() }
+    match code {
+        0x08 => 0xff08, 0x09 => 0xff09, 0x0d => 0xff0d, 0x1b => 0xff1b, 0x20 => 0x20,
+        // Shift, Ctrl, Alt, the Windows key, the menu key
+        0x10 => 0xffe1, 0x11 => 0xffe3, 0x12 => 0xffe9, 0x5b => 0xffeb, 0x5d => 0xff67,
+        // Page up, Page down, End, Home, left, up, right, down
+        0x21 => 0xff55, 0x22 => 0xff56, 0x23 => 0xff57, 0x24 => 0xff50,
+        0x25 => 0xff51, 0x26 => 0xff52, 0x27 => 0xff53, 0x28 => 0xff54,
+        // Print, Insert, Delete
+        0x2c => 0xff61, 0x2d => 0xff63, 0x2e => 0xffff,
+        0xbb => 0x2b, 0xbc => 0x2c, 0xbd => 0x2d, 0xbe => 0x2e,
+        _ => 0,
+    }
+}
+
+pub fn own_tongue() -> Tongue needs { std.sys.Env } {
+    for name in ["LC_ALL", "LC_MESSAGES", "LANG"] {
+        let value: str = std.os.env(name) ?? ""
+        if value.starts_with("es") { return .Spanish }
+        if value.starts_with("zh") { return .Chinese }
+        if value != "" { return .English }
+    }
+    .English
+}
+
+pub layer LinuxPerson(tongue: Tongue): Person needs { Libc } {
+    fn speaks() -> Tongue { tongue }
+
+    /// There is no window that every Linux has.
+    fn can_ask() -> bool { false }
+    fn agrees(_tongue: Tongue) -> bool { false }
+    fn say_ready(tongue: Tongue) { let _ = Libc.say(2, std.bytes.of_str("${ready_words(tongue)}\n")) }
+    fn close_ready() {}
+    fn end_now() { Libc.exit(0) }
+}

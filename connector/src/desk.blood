@@ -5,7 +5,7 @@
 /// file, look at the screen or read the clipboard. Each system has its own version of this list.
 namespace bloodviewer
 
-/// A place on the desktop, in real pixels. All screens share it, so it can be below zero.
+/// A place on the desktop, as the system counts. All screens share it, so it can be below zero.
 @repr(C)
 @derive(Copy, Eq, Show)
 pub struct Point { x: i32, y: i32 }
@@ -13,21 +13,57 @@ pub struct Point { x: i32, y: i32 }
 @derive(Copy, Eq, Show)
 pub struct Screen {
     /// The number that browsers use for the same screen.
-    id: u8
+    number: u32
     left: i32
     top: i32
     width: u32
     height: u32
 }
 
+/// The page has to know it: a Mac has other keys, and not every system shows us the person's hand.
+@derive(Copy, Eq, Show)
+pub enum System { Windows, Mac, Linux, LinuxBlind }
+
+/// Whether the system lets us use the mouse.
+@derive(Copy, Eq, Show)
+pub enum Permit {
+    Yes,
+    /// It is asking the person right now.
+    Asking,
+    /// Not on this computer.
+    Never,
+}
+
 pub service Desk {
+    fn system() -> System
+    /// Call it again while it says `Asking`.
+    fn permit() -> Permit
     fn screens() -> Vec<Screen>
     /// Where the pointer is. `None` while the system doesn't say, as on the lock screen.
     fn place() -> Option<Point>
     fn point_at(p: Point)
+    /// 0 is the main button, 1 the other one, 2 the wheel.
     fn button(which: u8, down: bool)
+    /// 120 is one step to the right, or up.
     fn wheel(dx: i16, dy: i16)
+    /// With the numbers of Windows, on every system.
     fn key(code: u8, down: bool)
-    /// One unit of UTF-16. Characters outside of the first 65,536 come as two of them.
-    fn letter(unit: u16)
+    /// One character of Unicode, down and up.
+    fn letter(code: u32)
+    /// Puts back what had to be changed for this. After that, nothing else is called.
+    fn done()
+}
+
+/// What the connector can say to the person without the page.
+pub service Person {
+    fn speaks() -> Tongue
+    /// Whether the system has windows for a question. Without them, no page may open us.
+    fn can_ask() -> bool
+    /// No web page can press this button, and the helper can't either, because nothing is obeyed before.
+    fn agrees(tongue: Tongue) -> bool
+    /// For people who have opened the program and wonder what it does.
+    fn say_ready(tongue: Tongue)
+    fn close_ready()
+    /// Ends everything at once, also a question that nobody has answered.
+    fn end_now()
 }

@@ -31,10 +31,13 @@ priv layer Pretend: Desk, Owner {
         pointer: .Some(Point { x: 100, y: 100 }), stuck: false, slow: false, waiting: [], did: [],
     })
 
+    fn system() -> System { .Windows }
+    fn permit() -> Permit { .Yes }
+    fn done() {}
     fn screens() -> Vec<Screen> {
         [
-            Screen { id: 0, left: 0, top: 0, width: 1920, height: 1080 },
-            Screen { id: 1, left: -1280, top: 40, width: 1280, height: 720 },
+            Screen { number: 0, left: 0, top: 0, width: 1920, height: 1080 },
+            Screen { number: 1, left: -1280, top: 40, width: 1280, height: 720 },
         ]
     }
     fn place() -> Option<Point> { state.with(|mut s: Seen| -> Option<Point> { s.pointer }) }
@@ -47,7 +50,7 @@ priv layer Pretend: Desk, Owner {
     fn button(which: u8, down: bool) { state.with(|mut s: Seen| -> () { s.did.push("button $which $down") }) }
     fn wheel(dx: i16, dy: i16) { state.with(|mut s: Seen| -> () { s.did.push("wheel $dx $dy") }) }
     fn key(code: u8, down: bool) { state.with(|mut s: Seen| -> () { s.did.push("key $code $down") }) }
-    fn letter(unit: u16) { state.with(|mut s: Seen| -> () { s.did.push("letter $unit") }) }
+    fn letter(code: u32) { state.with(|mut s: Seen| -> () { s.did.push("letter $code") }) }
 
     fn moves_to(x: i32, y: i32) { state.with(|mut s: Seen| -> () { s.pointer = .Some(Point { x, y }) }) }
     fn locks(locked: bool) {
@@ -80,12 +83,12 @@ test "wishes come true" {
             .Letter { code: 0x1f431 },
         ]
         for wish in wishes { assert h.act(S, wish).is_none() }
-        assert Owner.saw() == "to 960,540; button 0 true; button 0 false; wheel 0 -120; key 17 true; key 67 true; key 67 false; key 17 false; letter 241; letter 55357; letter 56369"
+        assert Owner.saw() == "to 960,540; button 0 true; button 0 false; wheel 0 -120; key 17 true; key 67 true; key 67 false; key 17 false; letter 241; letter 128049"
     }
 }
 
 test "the corners of every screen can be reached" {
-    let left = Screen { id: 1, left: -1280, top: 40, width: 1280, height: 720 }
+    let left = Screen { number: 1, left: -1280, top: 40, width: 1280, height: 720 }
     assert place_on(left, 0, 0) == Point { x: -1280, y: 40 }
     assert place_on(left, 65_535, 65_535) == Point { x: -1, y: 759 }
     for x in 0..1280 {
