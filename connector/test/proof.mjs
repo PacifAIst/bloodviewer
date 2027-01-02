@@ -18,7 +18,8 @@ const must = (ok, what) => { say(`${ok ? "✅" : "❌"} ${what}`); if (!ok) proc
 const { pointer, asks } = system;
 const park = () => system.move(5, 5);
 
-/** With "--from-page", as an installed program that a page has opened. Without it, as somebody who opens it by hand. */
+/** With these words, as an installed program that a page has opened. Without them, as somebody who opens it by hand. */
+const BY_PAGE = asks?.always ? [] : ["--from-page"];
 const started = [];
 function start(...words) {
   const child = spawn(exe, words, { stdio: "ignore" });
@@ -36,7 +37,7 @@ const knock = (text) => new Promise((resolve) => {
   s.on("close", () => resolve(all)); s.on("error", () => resolve(all || "error"));
   setTimeout(() => { s.destroy(); resolve(all || "silence"); }, 4000);
 });
-const request = (origin, host) => `GET /2 HTTP/1.1\r\nHost: ${host}\r\nOrigin: ${origin}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n`;
+const request = (origin, host) => `GET /3 HTTP/1.1\r\nHost: ${host}\r\nOrigin: ${origin}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n`;
 
 const size = statSync(exe).size;
 say(`**Size of the connector: ${(size / 1024).toFixed(0)} KB (${size} bytes)**`);
@@ -62,11 +63,14 @@ try {
     const app = start();
     await sleep(700);
     const tab = await open(ours);
-    must(await title(tab, "allowed"), "Whoever opens it by hand has said yes");
-    if (asks) must(asks.open() === 0, "There is no window at all");
+    if (asks?.always) must(asks.yes(), "This system always asks");
+    must(await title(tab, "allowed"), "The helper may begin");
+    if (asks && !asks.always) must(asks.open() === 0, "Whoever opens it by hand has said yes, and sees no window at all");
     return { app, tab };
   };
   const heard = (tab) => tab.evaluate(() => window.heard);
+  /** What is new since the first message, without the receipts for wishes. */
+  const news = async (tab) => (await heard(tab)).slice(1).filter(([kind]) => kind !== 7);
   const send = (tab, work, ...more) => tab.evaluate(work, ...more);
   const until = async (test, ms = 5000) => { for (let i = 0; i * 100 < ms; i++) { const it = await test(); if (it) return it; await sleep(100); } return null; };
 
@@ -86,7 +90,7 @@ try {
   // 2. Nobody came for a while, so it says what it is. Then our page comes, and the person says no. A page has opened
   // this one, so it asks.
   if (asks) {
-    app = start("--from-page");
+    app = start(...BY_PAGE);
     await sleep(4000);
     must(asks.words().startsWith("BloodViewer is ready."), "Without a page, the program says what it is for");
     const no = await open(ours);
@@ -97,7 +101,7 @@ try {
     [x, y] = pointer();
     must(x === 5 && y === 5, `The pointer hasn't moved (${x}, ${y})`);
     await no.close();
-    app = start("--from-page");
+    app = start(...BY_PAGE);
     await sleep(700);
     const yes = await open(ours);
     must(await title(yes, "asked"), "It asks again next time");
@@ -133,7 +137,7 @@ try {
     [x, y] = pointer();
     must(x === px && y === py, `The pointer is at exactly ${px}, ${py} (${x}, ${y})`);
   }
-  must((await heard(tab)).length === 1, "Its own movements are never taken for the hand of the person");
+  must(!(await news(tab)).length, "Its own movements are never taken for the hand of the person");
 
   await send(tab, (screen) => send([2, 0, 1], [2, 0, 0]), screen);
   const click = await until(async () => (await watched()).log.find((line) => line.startsWith("down Left")));
@@ -159,13 +163,13 @@ try {
   await send(tab, (screen, x, y) => send(to(screen, x, y), [4, 0x10, 1], [2, 0, 1]), screen, part(300, w), part(300, h));
   must(await until(async () => (await watched()).log.at(-1).startsWith("down Left")), "The helper holds a button and Shift");
   system.move(200, 200);
-  must(await until(async () => (await heard(tab)).at(-1)[0] === 2), "The person moves the mouse, and the helper hears it");
+  must(await until(async () => (await news(tab)).at(-1)?.[0] === 2), "The person moves the mouse, and the helper hears it");
   must(await until(async () => { const { log } = await watched(); return log.includes("keyup ShiftKey") && log.includes("up Left", log.findLastIndex((line) => line.startsWith("down Left"))); }), "Everything was let go");
   await send(tab, (screen) => send(to(screen, 60000, 60000)), screen);
   await sleep(300);
   [x, y] = pointer();
   must(Math.abs(x - 200) < 2 && Math.abs(y - 200) < 2, `Meanwhile the helper can't move anything (${x}, ${y})`);
-  must(await until(async () => (await heard(tab)).at(-1)[0] === 3, 4000), "After two quiet seconds, the helper may go on");
+  must(await until(async () => (await news(tab)).at(-1)[0] === 3, 4000), "After two quiet seconds, the helper may go on");
   await send(tab, (screen, x, y) => send(to(screen, x, y)), screen, part(100, w), part(100, h));
   await sleep(300);
   [x, y] = pointer();
@@ -183,6 +187,9 @@ try {
   must(after - before <= 100, "It costs nearly nothing while nobody moves the mouse");
   await send(tab, () => send([4, 0x10, 1]));
   must(await until(async () => (await watched()).log.at(-1) === "key ShiftKey"), "Shift is held");
+  const receipts = (await heard(tab)).filter(([kind]) => kind === 7).reduce((all, [, count]) => all + count, 0);
+  const wishes = await tab.evaluate(() => window.sent);
+  must(receipts === wishes, `Every wish has its receipt: ${receipts} of ${wishes}`);
   await tab.close();
   must((await within(app.ended, 5000)) === 0, "When the page closes, the connector ends");
   must(await until(async () => (await watched()).log.at(-1) === "keyup ShiftKey"), "And lets go of Shift");
@@ -190,7 +197,7 @@ try {
   if (asks) {
     // 6. The page leaves while the question is still open. The question goes with it.
     park();
-    app = start("--from-page");
+    app = start(...BY_PAGE);
     await sleep(700);
     const gone = await open(ours);
     must(await title(gone, "asked"), "Our page is let in again");
@@ -199,7 +206,7 @@ try {
     must((await within(app.ended, 5000)) === 0 && asks.open() === 0, "The page leaves, and the question disappears");
 
     // 7. Whoever doesn't wait for the answer is not our page.
-    app = start("--from-page");
+    app = start(...BY_PAGE);
     await sleep(700);
     const hasty = await open(ours);
     must(await title(hasty, "asked"), "Our page is let in once more");

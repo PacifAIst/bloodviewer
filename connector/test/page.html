@@ -1,10 +1,12 @@
 <!doctype html><meta charset="utf-8"><title>waiting</title>
 <script>
 // Stands in for the real page. The test tells it what to send.
-const line = new WebSocket("ws://127.0.0.1:47816/2");
+const line = new WebSocket("ws://127.0.0.1:47816/3");
 line.binaryType = "arraybuffer";
 window.heard = [];
-window.send = (...messages) => { for (const message of messages) line.send(new Uint8Array(message)); };
+// Everything but "I'm here" and "forget it" gets a receipt.
+window.sent = 0;
+window.send = (...messages) => { for (const message of messages) { if (message[0] !== 0 && message[0] !== 7) sent++; line.send(new Uint8Array(message)); } };
 const two = (n) => [n & 255, (n >> 8) & 255];
 window.to = (screen, x, y) => [1, screen, ...two(x), ...two(y)];
 window.type = (text) => send(...[...text].map((one) => { const code = one.codePointAt(0); return [5, ...two(code), ...two(code >> 16)]; }));

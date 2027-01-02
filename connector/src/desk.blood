@@ -54,11 +54,24 @@ pub service Desk {
     fn done()
 }
 
+/// When we ask the person in a window of our own.
+@derive(Copy, Eq, Show)
+pub enum Asks {
+    /// This system has no window for it. So no page may open us here.
+    Never,
+    /// Only if a page has opened us. Whoever opens us by hand has said yes by doing so.
+    IfByLink,
+    /// Every time. Here, the right to use the mouse belongs to us and not to every program, and any program could open us.
+    Always,
+}
+
 /// What the connector can say to the person without the page.
 pub service Person {
     fn speaks() -> Tongue
-    /// Whether the system has windows for a question. Without them, no page may open us.
-    fn can_ask() -> bool
+    fn asks() -> Asks
+    /// Whether the program at the other end of this connection runs for the same person. Everybody who is logged in at this
+    /// computer can reach the port, also in the background.
+    fn is_mine(connection: i32) -> bool
     /// No web page can press this button, and the helper can't either, because nothing is obeyed before.
     fn agrees(tongue: Tongue) -> bool
     /// For people who have opened the program and wonder what it does.

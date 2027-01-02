@@ -32,6 +32,11 @@ shareable extern service X11 {
 }
 
 shareable extern service Libc {
+    fn peer(fd: i32, @ptr mut place: [u8], mut size: u32) -> i32 = "getpeername";
+    fn socket(family: i32, kind: i32, protocol: i32) -> i32 = "socket";
+    fn send(fd: i32, @ptr bytes: [u8], size: u64, flags: i32) -> i64 = "send";
+    fn receive(fd: i32, @ptr mut into: [u8], size: u64, flags: i32) -> i64 = "recv";
+    fn close(fd: i32) -> i32 = "close";
     /// Reads what the X server has written into its own memory.
     fn copy(@ptr mut to: [u32], from: u64, size: u64) -> u64 = "memcpy";
     /// In millionths of a second.
@@ -274,11 +279,60 @@ pub fn own_tongue() -> Tongue needs { std.sys.Env } {
     .English
 }
 
+/// Whether both ends of a connection on this computer belong to the same person. `None` if the system doesn't tell.
+/// An end is its port (2 bytes) and its address (4).
+pub fn same_owner(here: [u8], there: [u8]) -> Option<bool> needs { Libc } {
+    let me: u32 = owner_of(here, there) ?? return .None
+    let .Some(them) = owner_of(there, here) else { return .Some(false) }
+    // 0 is the system itself, for example a virus scanner that passes connections on.
+    .Some(them == me || them == 0)
+}
+
+/// Asks the kernel, as `ss` does, whom the end `here` of a connection belongs to.
+priv fn owner_of(here: [u8], there: [u8]) -> Option<u32> needs { Libc } {
+    // `nlmsghdr`: 72 bytes, "a socket of a family", "a question"
+    let ask: [u8; 72] = [0u8; 72]
+    ask[0] = 72
+    ask[4] = 20
+    ask[6] = 1
+    // `inet_diag_req_v2`: IPv4, TCP, in every state
+    ask[16] = 2
+    ask[17] = 6
+    for i in 20..24 { ask[i] = 0xff }
+    // `inet_diag_sockid`: both ports, both addresses, and a number that we don't know
+    for i in 0..2 {
+        ask[24 + i] = here[i]
+        ask[26 + i] = there[i]
+    }
+    for i in 0..4 {
+        ask[28 + i] = here[2 + i]
+        ask[44 + i] = there[2 + i]
+    }
+    for i in 64..72 { ask[i] = 0xff }
+    // AF_NETLINK, SOCK_RAW, NETLINK_SOCK_DIAG
+    let kernel = Libc.socket(16, 3, 4)
+    if kernel < 0 { return .None }
+    defer { let _ = Libc.close(kernel) }
+    if Libc.send(kernel, ask, 72, 0) != 72 { return .None }
+    // `nlmsghdr`, then `inet_diag_msg`: the state is its byte 1, and the owner its bytes 64 to 67. The answer is already there.
+    let answer: [u8; 512] = [0u8; 512]
+    if Libc.receive(kernel, mut answer, 512, 0x40) < 84 || answer[4] != 20 || answer[17] != 1 { return .None }
+    .Some(number_at(answer, 80))
+}
+
 pub layer LinuxPerson(tongue: Tongue): Person needs { Libc } {
     fn speaks() -> Tongue { tongue }
 
     /// There is no window that every Linux has.
-    fn can_ask() -> bool { false }
+    fn asks() -> Asks { .Never }
+
+    fn is_mine(connection: i32) -> bool {
+        let place: [u8; 16] = [0u8; 16]
+        let size: u32 = 16
+        if Libc.peer(connection, mut place, mut size) != 0 { return false }
+        same_owner(ENTRANCE, place[2..8]) ?? true
+    }
+
     fn agrees(_tongue: Tongue) -> bool { false }
     fn say_ready(tongue: Tongue) { let _ = Libc.say(2, std.bytes.of_str("${ready_words(tongue)}\n")) }
     fn close_ready() {}

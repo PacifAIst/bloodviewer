@@ -24,3 +24,40 @@ test "shortcuts follow the letters, not the places" {
     assert mark_of(0x70) == 0x80_0000
     assert mark_of(0x43) == 0
 }
+
+/// One entry of the list of connections: the length, and at 20 the other port, 22 ours, 112 the other address, 128 ours,
+/// 252 the owner.
+priv fn connection(mut all: Vec<u8>, here: [u8], there: [u8], owner: u32) {
+    let one: [u8; 472] = [0u8; 472]
+    one[0] = 0xd8
+    one[1] = 1
+    for i in 0..2 {
+        one[20 + i] = there[i]
+        one[22 + i] = here[i]
+    }
+    for i in 0..4 {
+        one[112 + i] = there[2 + i]
+        one[128 + i] = here[2 + i]
+        one[252 + i] = ((owner >> (8 * i).to_u32()) & 0xff).to_u8()
+    }
+    for each in one { all.push(each) }
+}
+
+test "on a Mac, both ends have to belong to the same person" {
+    let there: [u8; 6] = [0xc0, 1, 127, 0, 0, 1]
+    let elsewhere: [u8; 6] = [0xc0, 1, 127, 0, 0, 2]
+    for each in [(501u32, Option<bool>.Some(true)), (502u32, .Some(false)), (0u32, .Some(true))] {
+        let (owner, wanted) = each
+        let all: Vec<u8> = [24, 0, 0, 0]
+        for _i in 4..24 { all.push(0) }
+        connection(mut all, there, elsewhere, 502)
+        connection(mut all, ENTRANCE, there, 501)
+        connection(mut all, there, ENTRANCE, owner)
+        assert same_owner_in(all, ENTRANCE, there) == wanted
+        // A connection that the list doesn't have, and half a list.
+        assert same_owner_in(all, ENTRANCE, elsewhere).is_none()
+        assert same_owner_in(all.view_of()[0..24 + 2 * 472], ENTRANCE, there) == .Some(false)
+        assert same_owner_in(all.view_of()[0..30], ENTRANCE, there).is_none()
+    }
+    assert same_owner_in([], ENTRANCE, there).is_none()
+}

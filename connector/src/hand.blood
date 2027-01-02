@@ -9,8 +9,16 @@ namespace bloodviewer
 pub const REST: u64 = 2_000_000_000
 /// The system moves the pointer a moment after we have asked. Whatever takes longer never comes.
 pub const LATE: u64 = 150_000_000
+/// How long we wait for it before the next wish. So never more than one movement is on its way, and every other one is
+/// seen.
+pub const SETTLE: u64 = 8_000_000
 /// A few pixels are a table that shakes, not a hand.
 priv const STILL: i32 = 3
+/// But a table shakes back and forth, and a hand goes somewhere. So many pixels in one direction within this time are a
+/// hand, however slow it is. Without this, a dishonest helper could ask for the same place a thousand times a second, and
+/// hold the pointer there against the hand of the person.
+priv const PULL: i32 = 12
+priv const PULL_TIME: u64 = 1_000_000_000
 
 /// What the page has to know.
 @derive(Copy, Eq, Show)
@@ -36,6 +44,9 @@ pub struct Hand {
     /// Where the pointer was at the last look. If it is at another place now, and we haven't asked
     /// for that place, it was the person. So nobody has to spy on their mouse.
     seen: Option<Point>
+    /// How far the pointer has gone by itself lately, and since when we count.
+    pull: Point
+    pull_since: u64
     /// The places where the pointer hasn't arrived yet, the oldest first.
     asked: Vec<Asked>
     /// The person's hand has won until then. 0 means that the helper is free.
@@ -46,8 +57,17 @@ pub struct Hand {
 }
 
 pub fn Hand.new() -> Hand needs { Desk } {
-    Hand { screens: Desk.screens(), seen: Desk.place(), asked: [], rest_until: 0, keys: [], buttons: [], blocked: false }
+    Hand {
+        screens: Desk.screens(), seen: Desk.place(), pull: Point { x: 0, y: 0 }, pull_since: 0, asked: [], rest_until: 0,
+        keys: [], buttons: [], blocked: false,
+    }
 }
+
+/// Whether the last movement is still on its way.
+pub fn Hand.waits(h: Hand, now: u64) -> bool { h.asked.len() > 0 && now < h.asked[h.asked.len() - 1].at + SETTLE }
+
+/// Whether somebody should look more often: the helper holds something, or the hand of the person was there.
+pub fn Hand.is_busy(h: Hand) -> bool { h.rest_until > 0 || h.keys.len() > 0 || h.buttons.len() > 0 }
 
 /// Lets go of everything. Always the last thing that happens.
 pub fn Hand.let_go(mut h: Hand) needs { Desk } {
@@ -59,17 +79,30 @@ pub fn Hand.let_go(mut h: Hand) needs { Desk } {
 
 /// Looks whether the person has moved the mouse, and whether the rest is over.
 pub fn Hand.look(mut h: Hand, now: u64) -> Option<News> needs { Desk } {
-    let place: Point = Desk.place() ?? return .None
-    let still: bool = if h.seen is .Some(before) { !far(place, before) } else { true }
+    let .Some(place) = Desk.place() else {
+        h.asked.clear()
+        return .None
+    }
+    let before: Point = h.seen ?? place
     h.seen = .Some(place)
-    if h.arrived(place) {
-        h.blocked = false
-    } else if !still {
+    let ours: Option<Point> = h.arrived(place)
+    // Where the pointer would be if only we had moved it.
+    let expected: Point = ours ?? before
+    if now >= h.pull_since + PULL_TIME {
+        h.pull = Point { x: 0, y: 0 }
+        h.pull_since = now
+    }
+    h.pull = Point { x: h.pull.x + place.x - expected.x, y: h.pull.y + place.y - expected.y }
+    if far(place, expected) || apart(h.pull.x, 0) > PULL || apart(h.pull.y, 0) > PULL {
         let rested = h.rest_until > 0
         h.rest_until = now + REST
+        h.pull = Point { x: 0, y: 0 }
         h.asked.clear()
         h.let_go()
         return if rested { .None } else { .Some(.Resting) }
+    }
+    if ours.is_some() {
+        h.blocked = false
     } else if h.asked.len() > 0 && now >= h.asked[0].at + LATE {
         h.asked.clear()
         let first = !h.blocked
@@ -83,17 +116,21 @@ pub fn Hand.look(mut h: Hand, now: u64) -> Option<News> needs { Desk } {
     .None
 }
 
-/// Whether the pointer is where we wanted it. Forgets that place and all before it.
-priv fn Hand.arrived(mut h: Hand, place: Point) -> bool {
+/// The place that we have asked for, if the pointer is there now, or nearly. Of several ones it is the nearest. Forgets it
+/// and all before it.
+priv fn Hand.arrived(mut h: Hand, place: Point) -> Option<Point> {
+    let found: Option<u64> = .None
     for i in 0..h.asked.len() {
-        if !far(place, h.asked[i].to) {
-            let rest: Vec<Asked> = []
-            for later in i + 1..h.asked.len() { rest.push(h.asked[later]) }
-            h.asked = rest
-            return true
-        }
+        if far(place, h.asked[i].to) { continue }
+        let nearer = if found is .Some(other) { gap(place, h.asked[i].to) < gap(place, h.asked[other].to) } else { true }
+        if nearer { found = .Some(i) }
     }
-    false
+    let at: u64 = found ?? return .None
+    let to = h.asked[at].to
+    let rest: Vec<Asked> = []
+    for later in at + 1..h.asked.len() { rest.push(h.asked[later]) }
+    h.asked = rest
+    .Some(to)
 }
 
 /// Does what the helper wants, if the person's hand doesn't come first.
@@ -101,7 +138,7 @@ pub fn Hand.act(mut h: Hand, now: u64, wish: Order) -> Option<News> needs { Desk
     let news = h.look(now)
     if h.rest_until > 0 { return news }
     match wish {
-        .Here => {},
+        .Here | .Forget => {},
         .Move { screen, x, y } => {
             if screen.to_u64() < h.screens.len() {
                 let to = place_on(h.screens[screen.to_u64()], x, y)
@@ -141,7 +178,9 @@ priv fn along(part: u16, size: u32) -> i32 {
 
 priv fn far(a: Point, b: Point) -> bool { apart(a.x, b.x) > STILL || apart(a.y, b.y) > STILL }
 
-priv fn apart(a: i32, b: i32) -> i32 { if a > b { a - b } else { b - a } }
+priv fn gap(a: Point, b: Point) -> i32 { apart(a.x, b.x) + apart(a.y, b.y) }
+
+pub fn apart(a: i32, b: i32) -> i32 { if a > b { a - b } else { b - a } }
 
 priv fn held(all: [u8], one: u8) -> bool {
     for each in all { if each == one { return true } }

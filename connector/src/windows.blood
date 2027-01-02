@@ -22,6 +22,10 @@ pub struct Input {
 }
 
 shareable extern service User32 {
+    /// Where Windows looks for parts of itself.
+    fn search_only_in(places: u32) -> i32 = "SetDefaultDllDirectories";
+    fn connections(@ptr mut into: [u32], mut size: u32, sorted: i32, family: u32, kind: i32, zero: u32) -> u32 = "GetExtendedTcpTable";
+    fn know(what: i32, @ptr mut into: [u32], size: u32, mut needed: u32) -> i32 = "NtQuerySystemInformation";
     fn send_input(count: u32, input: Input, size: i32) -> u32 = "SendInput";
     fn get_cursor_pos(mut place: Point) -> i32 = "GetCursorPos";
     fn system_metrics(which: i32) -> i32 = "GetSystemMetrics";
@@ -138,6 +142,72 @@ pub fn signed(raw: u32) -> i32 {
 
 priv fn bits(n: i32) -> u32 { if n < 0 { (n.to_i64() + 0x1_0000_0000).to_u32() } else { n.to_u32() } }
 
+/// All connections over IPv4: their number, and then six numbers for each. Empty if Windows doesn't tell.
+pub fn connection_list() -> Vec<u32> needs { User32 } {
+    let room: u32 = 1 << 16
+    while room <= 1 << 24 {
+        let all: Vec<u32> = Vec.filled((room / 4).to_u64(), 0u32)
+        let size = room
+        // AF_INET, TCP_TABLE_OWNER_PID_CONNECTIONS
+        if User32.connections(mut all, mut size, 0, 2, 4, 0) == 0 { return all }
+        room *= 2
+    }
+    []
+}
+
+/// All programs that run now. Empty if Windows doesn't tell.
+pub fn program_list() -> Vec<u32> needs { User32 } {
+    let room: u32 = 1 << 20
+    while room <= 1 << 26 {
+        let all: Vec<u32> = Vec.filled((room / 4).to_u64(), 0u32)
+        let needed: u32 = 0
+        // SystemProcessInformation
+        if User32.know(5, mut all, room, mut needed) == 0 { return all }
+        room *= 2
+    }
+    []
+}
+
+/// Whether everybody who is connected to the program `me` at `door` belongs to the same person, who sits at this screen.
+/// `None` if the lists don't tell.
+pub fn all_from(connections: [u32], programs: [u32], door: [u8], me: u32) -> Option<bool> {
+    let mine: u32 = session_in(programs, me) ?? return .None
+    let (port, address) = (door[0].to_u32() | (door[1].to_u32() << 8), number_at(door, 2))
+    let count = if connections.len() == 0 { 0 } else { connections[0].to_u64() }
+    let found = false
+    for i in 0..count {
+        // `MIB_TCPROW_OWNER_PID`: state, our address and port, theirs, and the program.
+        let row = connections[1 + i * 6..7 + i * 6]
+        if row[5] != me || row[1] != address || row[2] != port { continue }
+        found = true
+        let owner: Option<u32> = .None
+        for k in 0..count {
+            let other = connections[1 + k * 6..7 + k * 6]
+            // 5: connected
+            if other[0] == 5 && other[1] == row[3] && other[2] == row[4] && other[3] == address && other[4] == port {
+                owner = .Some(other[5])
+            }
+        }
+        let .Some(program) = owner else { return .Some(false) }
+        let .Some(session) = session_in(programs, program) else { return .Some(false) }
+        // 0 is the system itself, for example a virus scanner that passes connections on.
+        if session != mine && session != 0 { return .Some(false) }
+    }
+    if found { .Some(true) } else { .None }
+}
+
+/// Everybody who is logged in has a session of their own, with their own screen and mouse.
+priv fn session_in(programs: [u32], wanted: u32) -> Option<u32> {
+    let at: u64 = 0
+    // `SYSTEM_PROCESS_INFORMATION`: bytes 0 to 3 lead to the next one, 80 to 83 are the program, 100 to 103 the session.
+    while at + 26 <= programs.len() {
+        if programs[at + 20] == wanted { return .Some(programs[at + 25]) }
+        if programs[at] == 0 { return .None }
+        at += (programs[at] / 4).to_u64()
+    }
+    .None
+}
+
 pub layer WindowsPerson: Person needs { User32 } {
     /// The language that Windows itself speaks. Its "Yes" and "No" are in that language too.
     fn speaks() -> Tongue {
@@ -145,7 +215,13 @@ pub layer WindowsPerson: Person needs { User32 } {
         if family == 0x0a { .Spanish } else if family == 0x04 { .Chinese } else { .English }
     }
 
-    fn can_ask() -> bool { true }
+    fn asks() -> Asks { .IfByLink }
+
+    /// Windows tells which connections there are, but not which one is this one. So as long as anybody else stands at the
+    /// door, nobody comes in.
+    fn is_mine(_connection: i32) -> bool {
+        all_from(connection_list(), program_list(), ENTRANCE, User32.process_id()) ?? true
+    }
 
     fn agrees(tongue: Tongue) -> bool {
         // YESNO, ICONWARNING, DEFBUTTON2, SETFOREGROUND, TOPMOST. The answer 6 means yes.

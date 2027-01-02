@@ -50,8 +50,16 @@ runs:
         # Every 64-bit PC, not only those with AVX2.
         if [ "$RUNNER_ARCH" = X64 ]; then export BLOOD_CPU=x86-64; fi
         blood --version
-        if [ "$RUNNER_OS" = Windows ]; then name=bloodviewer.exe; else name=bloodviewer; fi
+        if [ "$RUNNER_OS" = Windows ]; then
+          name=bloodviewer.exe
+          mkdir "$RUNNER_TEMP/between"
+          clang -O1 windows/link.c -o "$RUNNER_TEMP/between/clang.exe"
+          export CLANG=$(cygpath -w "$(command -v clang)") BLOOD_CC=$(cygpath -w "$RUNNER_TEMP/between/clang.exe") BLOOD_WIN_DIRECT_LLD=0
+        else
+          name=bloodviewer
+        fi
         blood build bloodviewer.main -o "$RUNNER_TEMP/$name"
+        if grep -qai vcruntime "$RUNNER_TEMP/$name"; then echo "It would need a file that a new PC may not have"; exit 1; fi
         # Without the note about the compiler that made the start code, which is the only thing that differs between two Linux
         # computers.
         if [ "$RUNNER_OS" = Linux ]; then strip --remove-section=.comment "$RUNNER_TEMP/$name"; fi

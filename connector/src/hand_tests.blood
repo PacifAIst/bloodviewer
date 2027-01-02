@@ -139,6 +139,64 @@ test "a table that shakes is no hand" {
     }
 }
 
+test "nobody can hold the pointer against a hand, however slow it is" {
+    provide { Pretend } {
+        // A thousand times a second, the helper wants the same place, and the person pulls one pixel every ten times.
+        let h = Hand.new()
+        let noticed: u64 = 0
+        for i in 0..1000 {
+            let now = S + i * S / 1000
+            if h.act(now, MIDDLE) == .Some(.Resting) {
+                noticed = i
+                break
+            }
+            if i % 10 == 9 { Owner.moves_to(961, 540) }
+        }
+        assert noticed > 100 && noticed < 200
+        // A table that shakes as often, back and forth, is still no hand.
+        let other = Hand.new()
+        for i in 0..1000 {
+            assert other.act(S + i * S / 1000, MIDDLE).is_none()
+            if i % 20 == 9 { Owner.moves_to(962, 539) }
+            if i % 20 == 19 { Owner.moves_to(958, 541) }
+        }
+    }
+}
+
+test "one movement at a time is on its way" {
+    provide { Pretend } {
+        let h = Hand.new()
+        Owner.is_slow()
+        assert !h.waits(S)
+        assert h.act(S, MIDDLE).is_none()
+        assert h.waits(S) && h.waits(S + SETTLE - 1) && !h.waits(S + SETTLE)
+        Owner.one_arrives()
+        assert h.look(S).is_none()
+        assert !h.waits(S)
+        // Where the system never says where the pointer is, nothing piles up.
+        Owner.locks(true)
+        for _i in 0..100 { assert h.act(2 * S, MIDDLE).is_none() }
+        assert h.look(2 * S).is_none()
+        assert h.asked.len() == 0
+    }
+}
+
+test "somebody who holds something is looked at more often" {
+    provide { Pretend } {
+        let h = Hand.new()
+        assert !h.is_busy()
+        assert h.act(S, .Key { code: 0x10, down: true }).is_none()
+        assert h.is_busy()
+        assert h.act(S, .LetGo).is_none()
+        assert !h.is_busy()
+        Owner.moves_to(700, 700)
+        assert h.look(S) == .Some(.Resting)
+        assert h.is_busy()
+        assert h.look(3 * S) == .Some(.Free)
+        assert !h.is_busy()
+    }
+}
+
 test "nothing stays pressed" {
     provide { Pretend } {
         let h = Hand.new()

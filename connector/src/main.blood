@@ -15,6 +15,12 @@ priv const WAIT_FOR_PAGE: u64 = 180 * SECOND
 priv const QUIET_START: u64 = 3 * SECOND
 /// A browser asks at once. Whoever is slower isn't one.
 priv const WAIT_FOR_HEAD: u64 = 2 * SECOND
+/// So many may stand at the door at the same time. If more come, the one who has stood there longest has to go.
+priv const CROWD: u64 = 32
+/// More wishes than that never wait here, because our page waits for us. So whoever sends more isn't our page.
+priv const MOST_WAITING: u64 = 256
+/// After so many wishes at the latest, the page hears that they are done.
+priv const TELL_AFTER: u8 = 16
 /// The page says every second that it's still there.
 priv const SILENCE: u64 = 10 * SECOND
 /// How long the question may stay open.
@@ -24,7 +30,11 @@ pub fn main() -> u8 {
     provide { std.sys.Net.Live, std.sys.Poll.Live, std.sys.Clock.Live, std.sys.SystemEnv, std.tasks.PoolTasks } {
         // Only the part for this system is in the program. The others aren't even compiled into it.
         match std.os.target() {
-            .Windows => provide { User32, WindowsDesk, WindowsPerson } { session() },
+            .Windows => provide { User32, WindowsDesk, WindowsPerson } {
+                // Files next to us, for example among the downloads, are never taken for parts of Windows.
+                let _ = User32.search_only_in(0x800)
+                session()
+            },
             .Linux => {
                 let tongue = own_tongue()
                 provide { X11, Libc, LinuxDesk, LinuxPerson(tongue) } { session() }
@@ -54,7 +64,15 @@ priv fn run() needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Env, std
     let line = Line.new(page)?
     defer { let _ = try std.sys.Poll.close(mut line.poller) }
     let by_link = std.os.args().len() > 0
-    if by_link && (!Person.can_ask() || !ask(page, mut line, tongue)) { return }
+    let question = match Person.asks() {
+        .Never => {
+            if by_link { return }
+            false
+        },
+        .IfByLink => by_link,
+        .Always => true,
+    }
+    if question && !ask(page, mut line, tongue) { return }
     if !may(page, mut line)? { return }
     let hand = Hand.new()
     defer hand.let_go()
@@ -156,27 +174,14 @@ priv fn may(page: std.os.Fd, mut line: Line) -> bool
     }
 }
 
-/// Whether `fd` has something for us before `until`.
-priv fn ready(fd: std.os.Fd, until: u64) -> bool
-    needs { std.sys.Poll, std.sys.Clock } fails { std.sys.IoError }
-{
-    let poller = std.sys.Poll.open()?
-    defer { let _ = try std.sys.Poll.close(mut poller) }
-    std.sys.Poll.register_fd(mut poller, fd.borrow(), std.sys.Token { raw: 0 }, std.sys.Interest.of(.Readable))?
-    let events: Vec<std.sys.PollEvent> = []
-    loop {
-        let now = std.sys.Clock.now()
-        if now >= until { return false }
-        if std.sys.Poll.wait(mut poller, mut events, .Some(until - now))? > 0 { return true }
-    }
-}
-
 /// The first connection that comes from our own page. All others are sent away.
 priv fn wait_for_page(tongue: Tongue) -> std.os.Fd
     needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.tasks.Tasks, Person } fails { std.sys.IoError }
 {
-    let listener = std.sys.Net.listen(std.sys.SocketAddr.localhost(PORT), std.sys.ListenOptions { backlog: 4 })?
+    let listener = std.sys.Net.listen(std.sys.SocketAddr.localhost(PORT), std.sys.ListenOptions { backlog: 64 })?
     defer std.sys.Net.close_quiet(move listener)
+    // Somebody who has knocked may be gone again before we open. We don't wait behind the door for them.
+    std.sys.Net.set_nonblocking(listener, true)?
     let start = std.sys.Clock.now()
     let quick = welcome_guest(listener, start + QUIET_START)?
     if move quick is .Some(page) { return page }
@@ -197,60 +202,151 @@ priv fn wait_for_page(tongue: Tongue) -> std.os.Fd
     }
 }
 
+/// Somebody who has knocked, and hasn't said yet what they want.
+priv linear struct Guest { fd: std.os.Fd, rx: std.bytes.Bytes, number: u64, until: u64 }
+
+/// The first one who proves to be our page. Everybody may speak at the same time, so nobody can block the door by being
+/// silent.
 priv fn welcome_guest(listener: std.os.Fd, until: u64) -> Option<std.os.Fd>
-    needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { std.sys.IoError }
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, Person } fails { std.sys.IoError }
 {
-    loop {
-        if !ready(listener, until)? { return .None }
-        let guest = std.sys.Net.accept(listener)?
-        let welcome: bool = (try greet(guest)).ok() ?? false
-        if welcome { return .Some(move guest) }
-        std.sys.Net.close_quiet(move guest)
-    }
+    let poller = std.sys.Poll.open()?
+    defer { let _ = try std.sys.Poll.close(mut poller) }
+    std.sys.Poll.register_fd(mut poller, listener.borrow(), std.sys.Token { raw: 0 }, std.sys.Interest.of(.Readable))?
+    let crowd: Vec<Guest> = Vec.new_linear<Guest>()
+    let page = (try first_page(listener, mut poller, mut crowd, until)).ok() ?? Option<std.os.Fd>.None
+    Vec.drain_with(move crowd) { move guest => send_away(move guest) }
+    page
 }
 
-/// Reads what the guest wants, and answers. `false` if it isn't our page.
-priv fn greet(guest: std.os.Fd) -> bool
-    needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { std.sys.IoError }
+priv fn first_page(listener: std.os.Fd, mut poller: std.sys.Poller, mut crowd: Vec<Guest>, until: u64) -> Option<std.os.Fd>
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, Person } fails { std.sys.IoError }
 {
-    let until = std.sys.Clock.now() + WAIT_FOR_HEAD
-    let rx = std.bytes.Bytes.new()
+    let events: Vec<std.sys.PollEvent> = []
+    let number: u64 = 0
     loop {
-        if rx.len() >= MAX_HEAD || !ready(guest, until)? { return false }
-        if std.sys.Net.recv_upto(guest, mut rx, MAX_HEAD - rx.len())? == 0 { return false }
-        let text: str = rx.to_str() ?? return false
-        if text.ends_with("\r\n\r\n") {
-            let reply: str = answer(text[0..text.len() - 4]) ?? {
-                std.sys.Net.send(guest, "HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n")?
-                return false
+        let now = std.sys.Clock.now()
+        if now >= until { return .None }
+        // They are in the order in which they came, so the first one is the first who is late.
+        while crowd.len_linear() > 0 && (now >= crowd[0].until || crowd.len_linear() > CROWD) { dismiss(mut crowd, mut poller, 0) }
+        let end: u64 = if crowd.len_linear() > 0 && crowd[0].until < until { crowd[0].until } else { until }
+        let _ = std.sys.Poll.wait(mut poller, mut events, .Some(end - now))?
+        for event in events {
+            if event.token.raw == 0 {
+                // A page that doesn't read what we say must not make us wait, so nothing here ever waits.
+                let .Ok(fd) = try std.sys.Net.accept_nonblocking(listener) else { continue }
+                number += 1
+                let known = try std.sys.Poll.register_fd(mut poller, fd.borrow(), std.sys.Token { raw: number }, std.sys.Interest.of(.Readable))
+                let guest = Guest { fd: move fd, rx: std.bytes.Bytes.new(), number, until: std.sys.Clock.now() + WAIT_FOR_HEAD }
+                if known.is_ok() { crowd.push_linear(move guest) } else { send_away(move guest) }
+                continue
             }
-            std.sys.Net.send(guest, reply)?
-            return true
+            for i in 0..crowd.len_linear() {
+                if crowd[i].number != event.token.raw { continue }
+                match listen_to(mut crowd[i]) {
+                    .More => {},
+                    .Stranger => {
+                        let _ = try std.sys.Net.send(crowd[i].fd, "HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n")
+                        dismiss(mut crowd, mut poller, i)
+                    },
+                    .Ours(reply) => {
+                        if (try std.sys.Net.send(crowd[i].fd, reply)).is_ok() {
+                            let _ = try std.sys.Poll.deregister_fd(mut poller, crowd[i].fd.borrow())
+                            let page = crowd.try_remove(i)
+                            if move page is .Some(guest) {
+                                let Guest { fd, .. } = move guest
+                                return .Some(move fd)
+                            }
+                        }
+                        dismiss(mut crowd, mut poller, i)
+                    },
+                }
+                break
+            }
         }
     }
 }
 
-/// Does what the page says, until it leaves.
+/// Reads what a guest has said since the last time.
+priv fn listen_to(mut guest: Guest) -> Knock needs { std.sys.Net, Person } {
+    let came: u64 = (try std.sys.Net.recv_upto(guest.fd, mut guest.rx, MAX_HEAD + 1 - guest.rx.len())).ok() ?? 0
+    if came == 0 { return .Stranger }
+    let said = knock(guest.rx.view_of())
+    // The page of somebody else who is logged in at this computer is no better than a stranger.
+    if said is .Ours(_) && !Person.is_mine(guest.fd.borrow().raw_fd()) { return .Stranger }
+    said
+}
+
+priv fn dismiss(mut crowd: Vec<Guest>, mut poller: std.sys.Poller, at: u64) needs { std.sys.Net, std.sys.Poll } {
+    let _ = try std.sys.Poll.deregister_fd(mut poller, crowd[at].fd.borrow())
+    let gone = crowd.try_remove(at)
+    if move gone is .Some(guest) { send_away(move guest) }
+}
+
+priv fn send_away(move guest: Guest) needs { std.sys.Net } {
+    let Guest { fd, .. } = move guest
+    std.sys.Net.close_quiet(move fd)
+}
+
+/// Does what the page says, until it leaves. Everything that has arrived is read before anything is done. So a goodbye, or
+/// a "forget it", overtakes all wishes that came before it, and after "Stop" nothing happens any more.
 priv fn obey(page: std.os.Fd, mut line: Line, mut hand: Hand)
     needs { std.sys.Net, std.sys.Poll, std.sys.Clock, Desk } fails { std.sys.IoError }
 {
+    let waiting: Vec<Order> = []
+    let next: u64 = 0
+    let ready: u8 = 0
     loop {
         let now = std.sys.Clock.now()
-        // While the helper's hand rests, look often whether the person's hand still moves.
-        let until: u64 = if hand.rest_until > 0 { now + SECOND / 5 } else { now + SECOND }
-        match line.hear(page, until)? {
+        let idle = next == waiting.len()
+        let pause: u64 = if !idle { if hand.waits(now) { SECOND / 1000 } else { 0 } } else if hand.is_busy() { SECOND / 5 } else { SECOND }
+        match line.hear(page, now + pause)? {
             .Gone => return,
-            .Nothing => tell(page, hand.look(std.sys.Clock.now()))?,
             .Orders(orders) => {
-                let time = std.sys.Clock.now()
-                for i in 0..orders.len() {
-                    // Of several places in a row, only the newest counts. The others are the past.
-                    let passed = orders[i] is .Move { .. } && i + 1 < orders.len() && orders[i + 1] is .Move { .. }
-                    if !passed { tell(page, hand.act(time, orders[i]))? }
+                for wish in orders {
+                    if wish == .Forget {
+                        // They count as done, because the page waits for an answer to each of them.
+                        ready = report(page, ready, waiting.len() - next)?
+                        waiting.clear()
+                        next = 0
+                        hand.let_go()
+                    } else if wish != .Here {
+                        waiting.push(wish)
+                    }
                 }
+                if waiting.len() - next > MOST_WAITING { return }
+                continue
             },
+            .Nothing => {},
+        }
+        let time = std.sys.Clock.now()
+        if idle || hand.waits(time) {
+            tell(page, hand.look(time))?
+            continue
+        }
+        let wish = waiting[next]
+        next += 1
+        // Of several places in a row, only the newest counts. The others are the past.
+        let passed = wish is .Move { .. } && next < waiting.len() && waiting[next] is .Move { .. }
+        if !passed { tell(page, hand.act(time, wish))? }
+        ready = report(page, ready, 1)?
+        if next == waiting.len() {
+            waiting.clear()
+            next = 0
+            if ready > 0 { std.sys.Net.send(page, done(ready))? }
+            ready = 0
         }
     }
+}
+
+/// Adds to what is done, and tells the page from time to time. Returns what it doesn't know yet.
+priv fn report(page: std.os.Fd, before: u8, more: u64) -> u8 needs { std.sys.Net } fails { std.sys.IoError } {
+    let all = before.to_u64() + more
+    while all >= TELL_AFTER.to_u64() {
+        std.sys.Net.send(page, done(TELL_AFTER))?
+        all -= TELL_AFTER.to_u64()
+    }
+    all.to_u8()
 }
 
 priv fn tell(page: std.os.Fd, what: Option<News>) needs { std.sys.Net } fails { std.sys.IoError } {

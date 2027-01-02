@@ -15,7 +15,8 @@ cp "$1" "$app/Contents/MacOS/bloodviewer"
 cp "$here/BloodViewer.icns" "$app/Contents/Resources/"
 sed -e "s/{VERSION}/$version/g" -e "s/{OLDEST}/$oldest/" "$here/Info.plist" > "$app/Contents/Info.plist"
 plutil -lint -s "$app/Contents/Info.plist"
-# Signed by nobody in particular, which is the least that a Mac with an Apple chip wants to see.
-codesign --force --sign - --identifier com.bloodviewer.connector "$app"
+# Signed by nobody in particular, which is the least that a Mac with an Apple chip wants to see. With "runtime", the system
+# lets no other program put its own code into ours and use the mouse in our name.
+codesign --force --options runtime --sign - --identifier com.bloodviewer.connector "$app"
 codesign --verify --strict "$app"
 echo "$app, for macOS $oldest and newer"

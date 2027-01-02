@@ -17,6 +17,11 @@ pub fn question(tongue: Tongue) -> str {
     }
 }
 
+/// For systems that don't bring these two words themselves.
+pub fn yes_and_no(tongue: Tongue) -> (str, str) {
+    match tongue { .English => ("Yes", "No"), .Spanish => ("Sí", "No"), .Chinese => ("是", "否") }
+}
+
 pub fn ready_words(tongue: Tongue) -> str {
     match tongue {
         .English => "BloodViewer is ready. Go back to the page in your browser.\n\nHaven't opened a page? Then you don't need this program now. It ends by itself. More at bloodviewer.com",

@@ -3,7 +3,7 @@
 
 namespace bloodviewer
 
-priv const GOOD: str = "GET /2 HTTP/1.1\r\nHost: 127.0.0.1:47816\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nOrigin: https://bloodviewer.com\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ=="
+priv const GOOD: str = "GET /3 HTTP/1.1\r\nHost: 127.0.0.1:47816\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nOrigin: https://bloodviewer.com\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ=="
 
 test "the answer is the one of RFC 6455" {
     assert (accept_key("dGhlIHNhbXBsZSBub25jZQ==") ?? "") == "s3pPLMBiTxaQ9kYGzzhZRbK+xOo="
@@ -23,7 +23,7 @@ test "nobody else is let in" {
         ("Origin: https://bloodviewer.com\r\n", ""),
         ("Host: 127.0.0.1:47816", "Host: evil.example:47816"),
         ("Host: 127.0.0.1:47816\r\n", ""),
-        ("GET /2 ", "GET /1 "),
+        ("GET /3 ", "GET /2 "),
         ("GET ", "POST "),
         ("Version: 13", "Version: 8"),
         ("Upgrade: websocket", "Upgrade: h2c"),
@@ -37,6 +37,28 @@ test "nobody else is let in" {
         assert changed != GOOD
         assert answer(changed).is_none()
     }
+}
+
+test "a stranger is sent away with the first wrong byte" {
+    let whole = std.bytes.of_str("${GOOD}\r\n\r\n")
+    for size in 0..whole.len() { assert knock(whole[0..size]) == .More }
+    assert knock(whole) is .Ours(reply) && reply.contains("101 Switching Protocols")
+    for at in 0..FIRST_LINE.len() + 2 {
+        let wrong = whole.clone()
+        wrong[at] = wrong[at] ^ 1
+        assert knock(wrong.view_of()[0..at]) == .More
+        assert knock(wrong.view_of()[0..at + 1]) == .Stranger
+    }
+    // Our page sends nothing before it has heard from us.
+    assert knock(std.bytes.of_str("${GOOD}\r\n\r\nx")) == .Stranger
+    let endless = std.bytes.of_str(FIRST_LINE)
+    endless.push(13)
+    endless.push(10)
+    while endless.len() <= MAX_HEAD {
+        assert knock(endless.view_of()) == .More
+        endless.push(0x61)
+    }
+    assert knock(endless.view_of()) == .Stranger
 }
 
 test "messages are taken out one by one" {
@@ -57,6 +79,7 @@ test "every wish is understood" {
     assert order([5, 0xf1, 0, 0, 0]) == .Some(.Letter { code: 0xf1 })
     assert order([5, 0x31, 0xf4, 1, 0]) == .Some(.Letter { code: 0x1f431 })
     assert order([6]) == .Some(.LetGo)
+    assert order([7]) == .Some(.Forget)
 }
 
 test "strange messages are refused" {
@@ -69,12 +92,12 @@ test "strange messages are refused" {
     assert frame(long.view_of()) is .Bad
     assert frame(piece.view_of()) is .Bad
     let strange: Vec<Vec<u8>> = [
-        [], [7], [9], [0, 0], [1, 0, 0], [1, 0, 0, 0, 0, 0, 0], [2, 3, 1], [2, 0, 2], [3, 0, 0],
+        [], [8], [9], [0, 0], [1, 0, 0], [1, 0, 0, 0, 0, 0, 0], [2, 3, 1], [2, 0, 2], [3, 0, 0],
         // Volume, sleep, "open the mail program", and a key that is neither up nor down.
         [4, 0xae, 1], [4, 0x5f, 1], [4, 0xb4, 1], [4, 0x0d, 2],
         // A new line, delete, half a character, and more than there are.
         [5, 10, 0, 0, 0], [5, 0x7f, 0, 0, 0], [5, 0, 0xd8, 0, 0], [5, 0xff, 0xdf, 0, 0], [5, 0, 0, 0x11, 0],
-        [6, 0],
+        [6, 0], [7, 0],
     ]
     for each in strange { assert order(each.view_of()).is_none() }
 }
@@ -95,6 +118,7 @@ test "what the page hears" {
     assert news(.Blocked) == [0x82, 1, 4]
     assert news(.Asking) == [0x82, 1, 5]
     assert news(.Never) == [0x82, 1, 6]
+    assert done(16) == [0x82, 2, 7, 16]
 }
 
 test "random bytes never break it" (seed: u64, mut random: std.Tape) {

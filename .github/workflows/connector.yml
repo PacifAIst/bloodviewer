@@ -38,6 +38,13 @@ jobs:
           & "C:\Program Files\Git\usr\bin\openssl.exe" req -x509 -newkey rsa:2048 -nodes -keyout key.pem -out cert.pem -days 2 -subj "/CN=test"
           node proof.mjs "$env:RUNNER_TEMP\bloodviewer.exe" cert.pem key.pem
 
+      - name: Attack it
+        working-directory: connector/test
+        run: node attack.mjs "$env:RUNNER_TEMP\bloodviewer.exe"
+
+      - name: Put false parts of Windows next to it
+        run: connector/test/planted.ps1 -Program "$env:RUNNER_TEMP\bloodviewer.exe"
+
       - name: Install the package for the Store, open it, remove it
         run: store/test.ps1 -Program "$env:RUNNER_TEMP\bloodviewer.exe"
 
@@ -81,6 +88,10 @@ jobs:
             setxkbmap $keyboard
             node proof.mjs "$RUNNER_TEMP/bloodviewer" cert.pem key.pem
           done
+      - name: Attack it
+        if: runner.arch == 'X64'
+        working-directory: connector/test
+        run: DISPLAY=:7 node attack.mjs "$RUNNER_TEMP/bloodviewer"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -106,6 +117,9 @@ jobs:
           openssl req -x509 -newkey rsa:2048 -nodes -keyout key.pem -out cert.pem -days 2 -subj "/CN=test"
           csrutil status || true
           node proof.mjs "$RUNNER_TEMP/BloodViewer.app/Contents/MacOS/bloodviewer" cert.pem key.pem
+      - name: Attack it
+        working-directory: connector/test
+        run: node attack.mjs "$RUNNER_TEMP/BloodViewer.app/Contents/MacOS/bloodviewer"
       - run: ditto -c -k --keepParent "$RUNNER_TEMP/BloodViewer.app" "$RUNNER_TEMP/BloodViewer.zip"
       - uses: actions/upload-artifact@v4
         if: always()
@@ -113,6 +127,23 @@ jobs:
           name: BloodViewer-for-Mac
           path: ${{ runner.temp }}/BloodViewer.zip
           if-no-files-found: ignore
+
+  # Unhand protects people from strangers who move their mouse. It must notice ours, too.
+  unhand:
+    needs: windows
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with: { repository: PacifAIst/unhand, ref: fd7bc0539d57d8036b8b9adbe785a4cca2256aa4, path: unhand }
+      - uses: actions/download-artifact@v5
+        with: { name: BloodViewer-for-Windows, path: program }
+      - working-directory: unhand
+        shell: bash
+        run: rustup toolchain install 1.97.0 --profile minimal && RUSTUP_TOOLCHAIN=1.97.0 cargo build --release --locked --package unhand
+      - run: node connector/test/unhand.mjs program/bloodviewer.exe unhand/target/release/unhand.exe
 
   # What Microsoft's own tool says about the package, before their testers see it.
   store:

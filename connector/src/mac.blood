@@ -52,8 +52,12 @@ shareable extern service Carbon {
     fn translate(layout: u64, code: u16, action: u16, held: u32, kind: u32, options: u32, mut dead: u32, most: u64, mut count: u64, @ptr mut text: [u16]) -> i32 = "UCKeyTranslate";
 }
 
-/// `_exit`, and nothing else.
-shareable extern service MacLibc { fn exit(code: i32) = "_exit"; }
+shareable extern service MacLibc {
+    fn exit(code: i32) = "_exit";
+    fn peer(fd: i32, @ptr mut place: [u8], mut size: u32) -> i32 = "getpeername";
+    /// What the system knows about itself. We only ask for the list of connections.
+    fn know(name: std.ffi.CStr, @ptr mut into: [u8], mut size: u64, change: u64, by: u64) -> i32 = "sysctlbyname";
+}
 
 priv struct Fingers {
     /// Whether we have already asked for the permission.
@@ -222,7 +226,7 @@ priv fn put(event: u64) needs { CoreGraphics, CoreFoundation } {
     CoreFoundation.release(event)
 }
 
-priv fn near(a: Point, b: Point) -> bool { (a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y) <= 25 }
+priv fn near(a: Point, b: Point) -> bool { apart(a.x, b.x) <= 5 && apart(a.y, b.y) <= 5 }
 
 /// Keys that a small keyboard makes with Fn say so, and arrows belong to the number pad as well.
 pub fn mark_of(code: u8) -> u64 {
@@ -304,30 +308,93 @@ pub fn mac_tongue() -> Tongue needs { CoreFoundation } {
     if text[0] == 0x65 && text[1] == 0x73 { .Spanish } else if text[0] == 0x7a && text[1] == 0x68 { .Chinese } else { .English }
 }
 
+/// A window of the system with our words. 0 if there is none.
+priv fn open_notice(level: u64, words: str) -> u64 needs { CoreFoundation } {
+    let bytes = std.bytes.of_str("<plist version=\"1.0\"><dict><key>AlertHeader</key><string>${TITLE}</string>$words</dict></plist>")
+    let data = CoreFoundation.data(0, bytes, bytes.len().to_i64())
+    let list = CoreFoundation.plist(0, data, 0, 0, 0)
+    CoreFoundation.release(data)
+    if list == 0 { return 0 }
+    defer CoreFoundation.release(list)
+    let error: i32 = 0
+    CoreFoundation.notice(0, 0.0, level, mut error, list)
+}
+
+/// The number of the button. 3 if the window has disappeared without one.
+priv fn wait_for_answer(notice: u64) -> u64 needs { CoreFoundation } {
+    let flags: u64 = 3
+    if notice == 0 || CoreFoundation.answer(notice, 0.0, mut flags) != 0 { 3 } else { flags & 3 }
+}
+
+/// All connections of this Mac, as `netstat` gets them. Empty if the system doesn't tell.
+pub fn connections() -> Vec<u8> needs { MacLibc } {
+    let room: u64 = 1 << 18
+    while room <= 1 << 24 {
+        let all: Vec<u8> = Vec.filled(room, 0u8)
+        let size = room
+        if MacLibc.know(c"net.inet.tcp.pcblist64", mut all, mut size, 0, 0) == 0 {
+            all.truncate(size)
+            return all
+        }
+        room *= 2
+    }
+    []
+}
+
+/// Whether both ends of a connection on this computer belong to the same person. `None` if the list doesn't tell.
+/// An end is its port (2 bytes) and its address (4).
+pub fn same_owner_in(all: [u8], here: [u8], there: [u8]) -> Option<bool> {
+    let me: u32 = owner_in(all, here, there) ?? return .None
+    let .Some(them) = owner_in(all, there, here) else { return .Some(false) }
+    // 0 is the system itself, for example a virus scanner that passes connections on.
+    .Some(them == me || them == 0)
+}
+
+/// Whom the end `here` of a connection belongs to.
+priv fn owner_in(all: [u8], here: [u8], there: [u8]) -> Option<u32> {
+    if all.len() < 4 { return .None }
+    // First `xinpgen`, then one `xtcpcb64` for each. Every one begins with its length, and a short one is the end.
+    let at = number_at(all, 0).to_u64()
+    while at + 256 <= all.len() {
+        let size = number_at(all, at).to_u64()
+        if size < 256 { return .None }
+        let same = all[at + 22..at + 24] == here[0..2] && all[at + 128..at + 132] == here[2..6]
+            && all[at + 20..at + 22] == there[0..2] && all[at + 112..at + 116] == there[2..6]
+        if same { return .Some(number_at(all, at + 252)) }
+        at += size
+    }
+    .None
+}
+
 pub layer MacPerson(tongue: Tongue): Person needs { CoreFoundation, MacLibc } {
     let window: std.sync.Mutex<u64> = std.sync.Mutex.new<u64>(0)
 
     fn speaks() -> Tongue { tongue }
 
-    /// A Mac doesn't tell a program in a simple way that a link has opened it. So there is no link.
-    fn can_ask() -> bool { false }
-    fn agrees(_tongue: Tongue) -> bool { false }
+    /// Once the person has allowed it, the system lets us use the mouse forever. Other programs may not, but they could open
+    /// us and speak to us like a page.
+    fn asks() -> Asks { .Always }
+
+    fn is_mine(connection: i32) -> bool {
+        let place: [u8; 16] = [0u8; 16]
+        let size: u32 = 16
+        if MacLibc.peer(connection, mut place, mut size) != 0 { return false }
+        same_owner_in(connections(), ENTRANCE, place[2..8]) ?? true
+    }
+
+    fn agrees(tongue: Tongue) -> bool {
+        let (yes, no) = yes_and_no(tongue)
+        // 2: with care. The main button, which Enter presses, is 0 and says no. The other one is 1.
+        let notice = open_notice(2, "<key>AlertMessage</key><string>${question(tongue)}</string><key>DefaultButtonTitle</key><string>$no</string><key>AlternateButtonTitle</key><string>$yes</string>")
+        window.with(|mut w: u64| -> () { w = notice })
+        wait_for_answer(notice) == 1
+    }
 
     fn say_ready(tongue: Tongue) {
-        let text = "<plist version=\"1.0\"><dict><key>AlertHeader</key><string>${TITLE}</string><key>AlertMessage</key><string>${ready_words(tongue)}</string></dict></plist>"
-        let bytes = std.bytes.of_str(text)
-        let data = CoreFoundation.data(0, bytes, bytes.len().to_i64())
-        let words = CoreFoundation.plist(0, data, 0, 0, 0)
-        CoreFoundation.release(data)
-        if words == 0 { return }
-        let error: i32 = 0
         // 1: for information
-        let notice = CoreFoundation.notice(0, 0.0, 1, mut error, words)
-        CoreFoundation.release(words)
-        if notice == 0 { return }
+        let notice = open_notice(1, "<key>AlertMessage</key><string>${ready_words(tongue)}</string>")
         window.with(|mut w: u64| -> () { w = notice })
-        let flags: u64 = 0
-        let _ = CoreFoundation.answer(notice, 0.0, mut flags)
+        let _ = wait_for_answer(notice)
         window.with(|mut w: u64| -> () { w = 0 })
     }
 

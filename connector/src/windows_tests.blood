@@ -1,0 +1,72 @@
+// Copyright (C) 2027 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
+/// Who is at the other end of a connection. What the mouse does on Windows is tried in test/proof.mjs.
+namespace bloodviewer
+
+/// One entry of the list of programs: 26 numbers, and where the next one is.
+priv fn program(mut all: Vec<u32>, number: u32, session: u32, last: bool) {
+    for i in 0..26 { all.push(if i == 0 && !last { 104 } else if i == 20 { number } else if i == 25 { session } else { 0 }) }
+}
+
+priv const US: u32 = 0xc8ba
+priv const HERE: u32 = 0x0100_007f
+
+/// The list of connections has their number first.
+priv fn judge(rows: Vec<Vec<u32>>) -> Option<bool> {
+    let programs: Vec<u32> = []
+    for each in [(4u32, 0u32), (700u32, 0u32), (900u32, 1u32), (901u32, 1u32), (950u32, 2u32)] {
+        let (number, session) = each
+        program(mut programs, number, session, number == 950)
+    }
+    let all: Vec<u32> = [rows.len().to_u32()]
+    for row in rows { for each in row { all.push(each) } }
+    // Both lists are needed.
+    assert all_from(all, [], ENTRANCE, 900).is_none()
+    assert all_from([], programs, ENTRANCE, 900).is_none()
+    all_from(all, programs, ENTRANCE, 900)
+}
+
+/// Our end of a connection, and the other one.
+priv fn ours(port: u32) -> Vec<u32> { [5, HERE, US, HERE, port, 900] }
+priv fn theirs(port: u32, owner: u32) -> Vec<u32> { [5, HERE, port, HERE, US, owner] }
+
+test "on Windows, everybody at the door has to sit at the same screen" {
+    assert judge([ours(1111), theirs(1111, 901)]) == .Some(true)
+    // The system itself, for example a virus scanner.
+    assert judge([ours(1111), theirs(1111, 700)]) == .Some(true)
+    // Somebody else who is logged in, and a program that is gone.
+    assert judge([ours(1111), theirs(1111, 950)]) == .Some(false)
+    assert judge([ours(1111), theirs(1111, 5000)]) == .Some(false)
+    // The other end is hidden, or has already left.
+    assert judge([ours(1111)]) == .Some(false)
+    assert judge([ours(1111), [8, HERE, 1111, HERE, US, 901]]) == .Some(false)
+    // One of two is enough to keep the door shut.
+    assert judge([ours(1111), theirs(1111, 901), ours(2222), theirs(2222, 950)]) == .Some(false)
+    // Other connections don't matter: old ones that belong to nobody any more, and those of other programs.
+    assert judge([[11, HERE, US, HERE, 3333, 0], [5, 7, 50, 7, 443, 950], ours(1111), theirs(1111, 901)]) == .Some(true)
+    assert judge([[5, 7, 50, 7, 443, 950]]).is_none()
+}
+
+/// The same with the real lists of this computer, and a connection of our own.
+test "each system knows that a connection of ours is ours" {
+    provide { std.sys.Net.Live } {
+        let door = std.sys.Net.listen(std.sys.SocketAddr.localhost(0), std.sys.ListenOptions { backlog: 4 })?
+        defer std.sys.Net.close_quiet(move door)
+        let port = std.sys.Net.local_port(door)?
+        let near = std.sys.Net.connect(std.sys.SocketAddr.localhost(port), .None)?
+        defer std.sys.Net.close_quiet(move near)
+        let guest = std.sys.Net.accept(door)?
+        defer std.sys.Net.close_quiet(move guest)
+        let other = std.sys.Net.local_port(near)?
+        let here: Vec<u8> = [(port >> 8).to_u8(), (port & 0xff).to_u8(), 127, 0, 0, 1]
+        let there: Vec<u8> = [(other >> 8).to_u8(), (other & 0xff).to_u8(), 127, 0, 0, 1]
+        let known = match std.os.target() {
+            .Windows => provide { User32 } { all_from(connection_list(), program_list(), here, User32.process_id()) },
+            .Linux => provide { Libc } { same_owner(here, there) },
+            .MacOs => provide { MacLibc } { same_owner_in(connections(), here, there) },
+            .Wasm => Option<bool>.Some(true),
+        }
+        assert known == .Some(true)
+    }
+}
